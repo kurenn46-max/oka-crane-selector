@@ -1,0 +1,31 @@
+{
+  "base": "d9074aaf31cbcea6a315b56c85d9096e608cbd66",
+  "requires": "Alpha02 HTML",
+  "replacements": [
+    [
+      "areaDirty=true;dataRequestSeq++;loading=false;",
+      "areaDirty=true;dataRequestSeq++;forecastRequestSeq++;forecastLoading=false;loading=false;"
+    ],
+    [
+      "async function loadForecast(){\n",
+      "async function loadForecast(){\n  if(areaDirty){setStatus(\"範囲決定を押してください\");return;}\n"
+    ],
+    [
+      "mode:areaMode,radius:areaRadius}",
+      "mode:areaMode,radius:areaRadius,dirty:areaDirty}"
+    ],
+    [
+      "areaMode=v.mode===",
+      "areaDirty=v.dirty===true;areaMode=v.mode==="
+    ]
+  ],
+  "tests": [
+    "node --check PASS",
+    "Node VM dirty forecast guard and invalidation PASS"
+  ],
+  "limitations": [
+    "HTML not committed in full",
+    "Android and persistence runtime not tested",
+    "NIGHT CORE not invoked"
+  ]
+}
