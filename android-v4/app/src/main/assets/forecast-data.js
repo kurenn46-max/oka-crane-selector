@@ -3,6 +3,7 @@
 const OkaForecast = (() => {
   const WIND_URL = "https://api.dynamical.org/v1/forecasts";
   const WAVE_URL = "https://upwell.pfeg.noaa.gov/erddap/griddap/ww3_global.json";
+  const PACIOOS = "https://pae-paha.pacioos.hawaii.edu/thredds/ncss/grid/ww3_global/WaveWatch_III_Global_Wave_Model_best.ncd";
   const HOUR = 3600000;
   const WIND_TTL = 30 * 60000;
   const WAVE_TTL = 30 * 60000;
@@ -13,9 +14,9 @@ const OkaForecast = (() => {
     gfs: {id:"noaa-gfs-forecast"},
     aifs: {id:"ecmwf-aifs-single-forecast"}
   };
-  let windQueue = Promise.resolve(), windRetryAt = 0;
+  let windQueue = Promise.resolve(), windRetryAt = 0, waveGridRetryAt = 0;
 
-  async function request(url, options, provider) {
+  async function request(url, options, provider, format="json") {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
@@ -28,7 +29,7 @@ const OkaForecast = (() => {
         }
         throw new Error(provider + "配信 HTTP " + response.status);
       }
-      return await response.json();
+      return format === "csv" ? await response.text() : await response.json();
     } finally {
       clearTimeout(timer);
     }
@@ -189,11 +190,56 @@ const OkaForecast = (() => {
     return parts.flat();
   }
 
+  async function readWavePoint(point) {
+    const lat = Math.round(point.lat*2)/2, lng = Math.round(point.lng*2)/2;
+    const cells = [[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5],[.5,.5],[.5,-.5],[-.5,.5],[-.5,-.5]]
+      .map(([a,b])=>({lat:lat+a,lng:(lng+b+360)%360}))
+      .filter(p=>Math.abs(p.lat)<=77.5 && distanceKm(point,p)<=MAX_WAVE_DISTANCE)
+      .sort((a,b)=>distanceKm(point,a)-distanceKm(point,b)).slice(0,5);
+    const from = Math.floor((Date.now() - 4*HOUR) / HOUR) * HOUR;
+    for (const cell of cells) {
+      const url = new URL(PACIOOS);
+      url.searchParams.append("var","Thgt");
+      url.searchParams.append("var","Tper");
+      url.searchParams.set("latitude",cell.lat);
+      url.searchParams.set("longitude",cell.lng);
+      url.searchParams.set("time_start",new Date(from).toISOString());
+      url.searchParams.set("time_end",new Date(from+120*HOUR).toISOString());
+      url.searchParams.set("accept","csv");
+      const [header,...lines] = (await request(url, {}, "PacIOOS 波", "csv")).trim().split(/\r?\n/);
+      if (header.split(",").map(item=>item.split("[")[0]).join(",") !==
+          "time,latitude,longitude,vertCoord,Thgt,Tper") {
+        throw new Error("PacIOOS 波予報の応答形式が不正です");
+      }
+      const number = value => value?.trim() ? Number(value) : NaN;
+      const rows = lines.map(line => {
+        const [t,y,x,depth,height,period] = line.split(",");
+        return [t,number(depth),number(y),number(x),number(height),number(period)];
+      }).filter(row => validDate(row[0]) && Number.isFinite(row[4]) && row[4]>=0);
+      if (rows.length) return rows;
+    }
+    return [];
+  }
+
+  async function readWave(point) {
+    if (Date.now() >= waveGridRetryAt) {
+      try { return await readWaveGrid(point); }
+      catch (error) {
+        waveGridRetryAt = Date.now() + WAVE_TTL;
+        try { return await readWavePoint(point); }
+        catch (fallback) {
+          throw new Error(error.message + " / " + fallback.message);
+        }
+      }
+    }
+    return readWavePoint(point);
+  }
+
   async function wave(point, mode="current", target=Date.now()) {
     const key = [Math.round(point.lat*2),Math.round(point.lng*2)].join(":");
     let entry = waveCache.get(key);
     if (!(entry?.expires > Date.now())) {
-      const value = readWaveGrid(point);
+      const value = readWave(point);
       cacheSet(waveCache, key, value, WAVE_TTL, 12);
       entry = waveCache.get(key);
       value.catch(() => { if (waveCache.get(key)?.value === value) waveCache.delete(key); });

@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const asset = new URL("../android-v4/app/src/main/assets/forecast-data.js", import.meta.url);
 const forecast = vm.runInNewContext(readFileSync(asset, "utf8") + "\nOkaForecast;", {
-  fetch, AbortController, setTimeout, clearTimeout
+  fetch, URL, AbortController, setTimeout, clearTimeout
 });
 const point = {lat:36, lng:135.5};
 const [winds, wave] = await Promise.all([

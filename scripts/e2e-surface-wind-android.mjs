@@ -16,6 +16,8 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   let requests = 0;
   let pending;
+  let erddapUnavailable = false;
+  let fallbackUsed = false;
   const seenProducts = new Set();
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
@@ -37,7 +39,14 @@ try {
       return route.fulfill({contentType: "application/javascript", body: provider});
     }
     const cors = {"access-control-allow-origin": origin};
+    if (url.hostname === "pae-paha.pacioos.hawaii.edu") {
+      fallbackUsed = true;
+      const header='time,latitude[unit="degrees_north"],longitude[unit="degrees_east"],vertCoord[unit="meters"],Thgt[unit="meters"],Tper[unit="second"]';
+      return route.fulfill({contentType:"text/plain",headers:cors,
+        body:[header,...times.map(time=>[time,35.5,135.5,0,1.7,6.3].join(","))].join("\n")});
+    }
     if (url.hostname === "upwell.pfeg.noaa.gov") {
+      if(erddapUnavailable)return route.fulfill({status:503,headers:cors});
       return route.fulfill({json:{table:{
         columnNames:["time","depth","latitude","longitude","Thgt","Tper"],
         rows:times.map(time=>[time,0,35.5,135.5,1.6,6.2])
@@ -166,6 +175,13 @@ try {
   }, null, {timeout:45000});
   assert.deepEqual(errors, []);
   console.log("PASS: precision surface wind and three-model observation learning work");
+
+  erddapUnavailable = true;
+  await page.reload();
+  await hasStatus("✅");
+  assert.equal(await page.locator("#wave").textContent(), "1.7 m");
+  assert.ok(fallbackUsed);
+  console.log("PASS: PacIOOS fallback restores wave heights during CoastWatch downtime");
 } finally {
   await browser.close();
 }

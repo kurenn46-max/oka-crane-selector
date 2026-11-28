@@ -127,7 +127,7 @@ jobs:
           disable-linux-hw-accel: ${{ steps.acceleration.outputs.disable }}
           emulator-boot-timeout: 780
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu software -feature -Vulkan -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash android-v4/verify-emulator.sh
       - name: Save diagnostic and test evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

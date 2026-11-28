@@ -8,7 +8,7 @@ Alpha03 の同梱 HTML を引き継いだ Android 版。元のチェックポイ
 |---|---|
 | 風速・風向・最大瞬間風速 | dynamical.org の公開点予報から ECMWF IFS 制御予報の 10m 風成分と突風を取得。表示時刻は UTC の有効時刻を端末時刻で表示する。 [API の利用条件と制限](https://dynamical.org/api/) · [データライセンス](https://dynamical.org/license/) |
 | モデル比較 | IFS 制御予報、NOAA GFS、ECMWF AIFS の同じ有効時刻を比較。元格子は 0.25°。取得できない変数は欠測として扱う。 [NOAA GFS](https://dynamical.org/catalog/noaa-gfs-forecast/) |
-| 波高・ピーク周期 | NOAA CoastWatch の ERDDAP を経由した PacIOOS WAVEWATCH III 0.5° の近傍の有効な海上格子。検索地点から80km以内の値を格子までの距離とともに表示。 [データと利用条件](https://upwell.pfeg.noaa.gov/erddap/info/ww3_global/index.html) |
+| 波高・ピーク周期 | NOAA CoastWatch の ERDDAP を経由した PacIOOS WAVEWATCH III 0.5° の近傍の有効な海上格子。検索地点から80km以内の値を格子までの距離とともに表示。CoastWatch取得エラー時は、同じPacIOOSデータの公式THREDDS点予報で約5日先まで補う。 [データと利用条件](https://upwell.pfeg.noaa.gov/erddap/info/ww3_global/index.html) |
 | 精密地表風と学習 | 地理院の標高タイルと既存の地形・学習処理を使用。地表約2mの推定値。古いモデル名で保存された比較学習は新モデルの重みと区別し、観測記録は端末に保持。 [国土地理院利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) |
 | 潮位 | 舞鶴・敦賀の約45km以内で気象庁の潮位表を使用。海水温の提供は保留。 [気象庁利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html) |
 | 地図 | 可視範囲のOpenStreetMapタイル。ライセンス表記、アプリを識別するUA、HTTPキャッシュを使用。 [タイル利用規約](https://operations.osmfoundation.org/policies/tiles/) |
