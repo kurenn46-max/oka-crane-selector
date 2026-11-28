@@ -1,6 +1,7 @@
 name: OpenCode code and repair probe
 on:
   pull_request:
+    types: [opened, reopened]
     branches: [main]
     paths: ['.github/workflows/opencode-code-probe.yml']
 permissions: {}
