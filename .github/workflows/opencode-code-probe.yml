@@ -1,0 +1,43 @@
+name: OpenCode code and repair probe
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/opencode-code-probe.yml']
+permissions: {}
+jobs:
+  code:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Generate and repair synthetic Python
+        shell: bash
+        run: |
+          set -euo pipefail
+          w=$(mktemp -d)
+          export HOME="$w/home"
+          mkdir -p "$HOME" "$w/project"
+          npm install --prefix "$w/cli" @opencode/cli@2.4.2
+          cli="$w/cli/node_modules/.bin/opencode"
+          cd "$w/project"
+          ask() {
+            timeout 90 env -i PATH="$PATH" HOME="$HOME" CI=true "$cli" run --model opencode/deepseek-v4.1-flash-free "$1"
+          }
+          ask 'Return only one line of Python: def add(a, b): return a + b . No markdown, no tools, no files.' | tee "$w/generate.txt"
+          ask 'Repair this buggy Python function: def add(a, b): return a - b . Return only the corrected one-line function. No markdown, tools or files.' | tee "$w/repair.txt"
+          python3 - "$w/generate.txt" "$w/repair.txt" <<'PY'
+          import ast, pathlib, sys
+          for path in sys.argv[1:]:
+              lines = pathlib.Path(path).read_text().splitlines()
+              candidates = [x.strip() for x in lines if x.strip().startswith('def add(')]
+              assert len(candidates) == 1, candidates
+              tree = ast.parse(candidates[0])
+              expected = ast.parse('def add(a,b): return a+b')
+              assert ast.dump(tree) == ast.dump(expected), ast.dump(tree)
+              ns = {}
+              exec(compile(tree, '<verified>', 'exec'), ns)
+              for a,b in [(2,3),(-5,3),(0,0),(100,200)]:
+                  assert ns['add'](a,b) == a+b
+              print(pathlib.Path(path).name, 'PASS 4/4')
+          PY
+          echo "NIGHT_CODE_REPAIR_PASS run=$GITHUB_RUN_ID"
