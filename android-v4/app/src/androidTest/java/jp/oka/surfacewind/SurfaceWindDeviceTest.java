@@ -23,11 +23,11 @@ import java.util.concurrent.TimeUnit;
 public final class SurfaceWindDeviceTest {
     @Test
     public void opensPackagedPageWithoutLocationPermission() throws Exception {
-        try (var scenario = ActivityScenario.launch(SurfaceWindActivity.class)) {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             awaitPage(scenario);
             assertEquals("\"https://appassets.androidplatform.net\"",
                     evaluate(scenario, "location.origin"));
-            assertEquals("\"OKA Surface Wind V4.0 QA\"", evaluate(scenario, "document.title"));
+            assertEquals("\"OKA Surface Wind V4.0\"", evaluate(scenario, "document.title"));
             scenario.onActivity(activity -> {
                 var settings = webView(activity).getSettings();
                 assertTrue(settings.getDomStorageEnabled());
@@ -41,10 +41,10 @@ public final class SurfaceWindDeviceTest {
 
     @Test
     public void restoresDirtyAreaAndRequiresConfirmation() throws Exception {
-        try (var scenario = ActivityScenario.launch(SurfaceWindActivity.class)) {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             awaitPage(scenario);
             evaluate(scenario, "document.querySelector('#zoomIn').click()");
-            awaitTrue(scenario, "!document.querySelector('#confirmArea').disabled");
+            awaitTrue(scenario, "!document.querySelector('#areaApply').disabled");
             assertEquals("\"-- m/s\"", evaluate(scenario, "document.querySelector('#wind').textContent"));
             evaluate(scenario, "document.querySelector('#forecastBtn').click()");
             assertEquals("false", evaluate(scenario,
@@ -53,20 +53,32 @@ public final class SurfaceWindDeviceTest {
             scenario.recreate();
             awaitPage(scenario);
             awaitTrue(scenario, "document.querySelector('#status').textContent.includes('範囲決定を押してください')");
-            assertEquals("false", evaluate(scenario, "document.querySelector('#confirmArea').disabled"));
+            assertEquals("false", evaluate(scenario, "document.querySelector('#areaApply').disabled"));
 
-            evaluate(scenario, "document.querySelector('#confirmArea').click()");
-            awaitTrue(scenario, "document.querySelector('#confirmArea').disabled");
+            evaluate(scenario, "document.querySelector('#areaApply').click()");
+            awaitTrue(scenario, "document.querySelector('#areaApply').disabled");
             assertEquals("false", evaluate(scenario,
-                    "JSON.parse(localStorage.getItem('oka-surface-wind-v4-area')).dirty"));
+                    "JSON.parse(localStorage.getItem('okaWindV4View')).dirty"));
         }
     }
 
-    private static void awaitPage(ActivityScenario<SurfaceWindActivity> scenario) throws Exception {
-        awaitTrue(scenario, "Boolean(document.querySelector('#confirmArea'))");
+    @Test
+    public void blocksCommercialUseOfBothFreeForecastHosts() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitPage(scenario);
+            awaitTrue(scenario, "document.querySelector('#error').textContent.includes('業務利用')");
+            evaluate(scenario, "Promise.all(['api', 'marine-api'].map(host => "
+                    + "fetch('https://' + host + '.open-meteo.com/').then(response => response.status)"
+                    + ")).then(status => document.body.dataset.providerStatus = status.join(','))");
+            awaitTrue(scenario, "document.body.dataset.providerStatus === '451,451'");
+        }
     }
 
-    private static void awaitTrue(ActivityScenario<SurfaceWindActivity> scenario, String script)
+    private static void awaitPage(ActivityScenario<MainActivity> scenario) throws Exception {
+        awaitTrue(scenario, "Boolean(document.querySelector('#areaApply'))");
+    }
+
+    private static void awaitTrue(ActivityScenario<MainActivity> scenario, String script)
             throws Exception {
         long deadline = SystemClock.elapsedRealtime() + 15000;
         do {
@@ -76,14 +88,14 @@ public final class SurfaceWindDeviceTest {
         throw new AssertionError("WebView condition timed out: " + script);
     }
 
-    private static String evaluate(ActivityScenario<SurfaceWindActivity> scenario, String script)
+    private static String evaluate(ActivityScenario<MainActivity> scenario, String script)
             throws Exception {
         var result = new CompletableFuture<String>();
         scenario.onActivity(activity -> webView(activity).evaluateJavascript(script, result::complete));
         return result.get(4, TimeUnit.SECONDS);
     }
 
-    private static WebView webView(SurfaceWindActivity activity) {
+    private static WebView webView(MainActivity activity) {
         FrameLayout root = activity.findViewById(android.R.id.content);
         var browser = (WebView) ((FrameLayout) root.getChildAt(0)).getChildAt(0);
         assertNotNull(browser);

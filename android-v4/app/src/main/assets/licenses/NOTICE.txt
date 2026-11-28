@@ -1,0 +1,1 @@
+AndroidX components, including WebKit, are provided by the Android Open Source Project under Apache License 2.0.

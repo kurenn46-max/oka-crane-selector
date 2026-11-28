@@ -7,7 +7,7 @@ const origin = "https://appassets.androidplatform.net";
 const pageUrl = origin + "/assets/index.html";
 const browser = await chromium.launch({headless: true});
 try {
-  const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true});
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, timezoneId: "Asia/Tokyo"});
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   let requests = 0;
@@ -16,6 +16,17 @@ try {
     const url = new URL(route.request().url());
     if (url.href === pageUrl) {
       return route.fulfill({contentType: "text/html", body: html});
+    }
+    if (url.hostname === "www.data.jma.go.jp") {
+      assert.match(url.pathname, /\/suisan\/txt\/\d{4}\/MZ\.txt$/);
+      const dateCode = new Date(Date.now() + 9 * 3600000).toISOString().slice(2, 10).replace(/-/g, "");
+      const day = "100".repeat(24) + dateCode + "MZ" +
+        "0600150" + "9999999".repeat(3) + "1800050" + "9999999".repeat(3);
+      return route.fulfill({
+        contentType: "text/plain",
+        headers: {"access-control-allow-origin": origin},
+        body: day + "\n"
+      });
     }
     if (url.hostname !== "api.open-meteo.com") return route.abort();
     requests++;
@@ -40,7 +51,7 @@ try {
   await page.goto(pageUrl);
   await hasStatus("✅");
   assert.equal(await page.locator("#wind").textContent(), "4.2 m/s");
-  assert.ok(await page.locator("#confirmArea").isDisabled());
+  assert.ok(await page.locator("#areaApply").isDisabled());
   console.log("PASS: new view loads the wind cards");
 
   // Move while a current-area request is in flight.
@@ -65,17 +76,40 @@ try {
   await page.reload();
   await hasStatus("範囲決定を押してください");
   assert.equal(requests, before);
-  assert.ok(await page.locator("#confirmArea").isEnabled());
+  assert.ok(await page.locator("#areaApply").isEnabled());
   console.log("PASS: dirty area survives reload without weather calls");
 
-  await page.locator("#confirmArea").click();
+  await page.locator("#areaApply").click();
   await hasStatus("✅");
   assert.ok(requests > before);
-  assert.ok(await page.locator("#confirmArea").isDisabled());
+  assert.ok(await page.locator("#areaApply").isDisabled());
   await page.locator("#forecastBtn").click();
   await page.waitForSelector("#forecastList .hourCard");
-  assert.deepEqual(errors, []);
   console.log("PASS: confirming the area restores wind and forecast interactions");
+
+  await page.locator("#forecastClose").click();
+  await page.locator("#areaRadius").fill("12");
+  await page.locator("#areaMode").selectOption("screen");
+  await hasStatus("範囲決定を押してください");
+  await page.reload();
+  await hasStatus("範囲決定を押してください");
+  assert.equal(await page.locator("#areaMode").inputValue(), "screen");
+  assert.equal(await page.locator("#areaRadius").inputValue(), "12");
+  assert.ok(await page.locator("#areaRadius").isDisabled());
+  await page.locator("#areaApply").click();
+  await hasStatus("✅");
+  console.log("PASS: the original radius and screen-area settings survive reload");
+
+  await page.locator("#query").fill("35.4833,135.3833");
+  await page.locator("#searchForm button").click();
+  await hasStatus("範囲決定を押してください");
+  await page.locator("#areaApply").click();
+  await hasStatus("✅");
+  await page.locator("#tideBtn").click();
+  await page.waitForFunction(() => document.querySelector("#tidePlace").textContent.includes("気象庁 舞鶴"));
+  await page.locator("#tideChart").waitFor({state: "visible"});
+  assert.deepEqual(errors, []);
+  console.log("PASS: JMA tide table remains available from the packaged origin");
 } finally {
   await browser.close();
 }

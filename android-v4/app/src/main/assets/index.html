@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="ja">
 <head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://msearch.gsi.go.jp https://cyberjapandata.gsi.go.jp https://www.data.jma.go.jp; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#07131e">
-<title>OKA Learned Surface Wind v3.12</title>
+<title>OKA Surface Wind V4.0</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#07131e;color:#fff}
 body{display:grid;grid-template-rows:auto auto auto 1fr auto;overflow:hidden}
@@ -180,16 +182,27 @@ body.mapFocus #mapWrap{min-height:100dvh}
 .tideLoading{padding:22px 8px;text-align:center;color:#a9bdca}
 .tideSwipeZone{touch-action:inherit}
 .dragging .hint{display:none}
+#areaStatus{background:#101d26}
+#areaStatus #status{white-space:normal}
+#areaControls{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:4px 7px}
+#areaControls select{background:#102a3b;color:#fff;border:1px solid #345064;border-radius:9px;font:inherit;min-height:44px}
+#areaApply,#areaRadius{min-height:44px}
+#areaRadius{width:65px}
+#areaApply:disabled{opacity:.55}
+body.mapFocus #areaStatus{display:none}
+#providerInfo{max-height:none;font-size:11px}
+#providerInfo a{color:#8ed2ff}
+.providerCopy{max-height:8rem;overflow:auto}
 </style>
 </head>
 <body>
 <header>
-<h1>OKA Learned Surface Wind <span class="versionBadge">v3.12</span></h1>
+<h1>OKA Surface Wind <span class="versionBadge">V4.0</span></h1>
 <div class="sub">7日地表風＋予報精度目安％</div>
 </header>
 <section class="search">
 <form id="searchForm" class="row">
-<input id="query" placeholder="住所・地名（例：小浜市堅海）">
+<input id="query" placeholder="地名・座標（例：小浜市堅海）">
 <button class="primary" type="submit">検索</button>
 </form>
 <div class="actions">
@@ -218,15 +231,22 @@ body.mapFocus #mapWrap{min-height:100dvh}
 <div id="compareSummary" class="compareLegend"></div>
 <div id="error"></div>
 </section>
-<div id="status">起動しています…</div>
-<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px"><select id="areaMode" aria-label="取得範囲"><option value="circle">半径指定</option><option value="screen">画面範囲</option></select><label>半径 <input id="areaRadius" type="number" min="1" max="30" value="5" style="width:65px"> km</label><button id="areaApply" type="button" style="min-height:44px">範囲決定</button></div><div id="mapWrap">
+<div id="areaStatus">
+  <div id="status" role="status">起動しています…</div>
+  <div id="areaControls">
+    <select id="areaMode" aria-label="取得範囲"><option value="circle">半径指定</option><option value="screen">画面範囲</option></select>
+    <label>半径 <input id="areaRadius" type="number" min="1" max="30" value="5"> km</label>
+    <button id="areaApply" type="button" disabled>範囲決定</button>
+  </div>
+</div>
+<div id="mapWrap">
 <div id="tiles"></div>
 <div id="windLayer"></div>
 <div id="rangeCircle" class="circle"></div>
 <div class="center"></div>
-<div class="hint">地図を指で動かす → 離すと更新</div>
+<div class="hint">地図を移動 → 範囲決定で更新</div>
 <div class="zoom"><button type="button" id="mapExpand" aria-label="地図を全画面表示" title="地図拡大">⤢</button><button type="button" id="zoomIn" aria-label="拡大">＋</button><button type="button" id="zoomOut" aria-label="縮小">−</button></div>
-<div class="attrib">© OpenStreetMap contributors</div>
+<div class="attrib">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
 </div>
 <section class="bottom">
 <div class="place" id="place">京都市付近</div>
@@ -236,6 +256,21 @@ body.mapFocus #mapWrap{min-height:100dvh}
 <div class="card"><div class="label">沖波目安</div><div class="value" id="wave">-- m</div><div class="label" id="period">周期 -- s</div></div>
 </div>
 <div class="note">精度目安％は「的中率」ではなく、予報先の長さ・利用できるモデル・モデル同士の一致度・地形計算信頼度・現地学習量を合成した目安です。JMA MSMが終了した先はBest Match＋ECMWFへ自動継続し、最大7日先まで約2m地表風を表示します。</div>
+<details class="note" id="providerInfo">
+  <summary>データ提供元・現在地の取り扱い</summary>
+  <div class="providerCopy">
+    <p>画面の風・海況は <a href="https://open-meteo.com/">Open-Meteo</a> のデータ形式に対応しています
+      （<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。
+      精密地表風は気象データと
+      <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院の地理院タイル</a>を本アプリで加工した推定です。
+      舞鶴と敦賀の潮位表は <a href="https://www.data.jma.go.jp/kaiyou/data/db/tide/suisan/">気象庁</a>。
+      地図は OpenStreetMap contributors。</p>
+    <p>現在地はボタンを押してAndroidで許可したときだけ取得します。地図の表示範囲は地図提供元に、
+      検索語は国土地理院の地名検索先に送られます。検索には個人の住所を入力せず、地名や座標を使ってください。
+      地点と実測学習データは端末内に保存され、Androidのアプリのストレージ消去で削除できます。</p>
+    <p>予報は参考情報です。作業の可否や安全の判断には使わず、現地の観測と公的な警報を確認してください。</p>
+  </div>
+</details>
 </section>
 
 <div id="learnBackdrop"></div>
@@ -389,7 +424,37 @@ let center={...START}, placeName="京都市付近", zoom=13;
 let areaMode="circle", areaRadius=5, areaDirty=false;
 try {const v=JSON.parse(localStorage.getItem("okaWindV4View")||"null");if(v&&Number.isFinite(v.lat)&&Math.abs(v.lat)<=85&&Number.isFinite(v.lng)&&Math.abs(v.lng)<=180){center={lat:v.lat,lng:v.lng};zoom=Math.max(8,Math.min(17,Math.round(v.zoom)||13));placeName=String(v.name||"前回地点");areaDirty=v.dirty===true;areaMode=v.mode==="screen"?"screen":"circle";areaRadius=Math.max(1,Math.min(30,Number(v.radius)||5));}}catch(e){}
 function saveView(){try{localStorage.setItem("okaWindV4View",JSON.stringify({lat:center.lat,lng:center.lng,zoom,name:placeName,mode:areaMode,radius:areaRadius,dirty:areaDirty}));}catch(e){}}
-function markAreaDirty(){areaDirty=true;dataRequestSeq++;forecastRequestSeq++;forecastLoading=false;loading=false;clearTimeout(refreshTimer);saveView();setStatus("範囲を選択中：範囲決定を押してください");}
+const AREA_PENDING = "範囲を選択中：範囲決定を押してください";
+function updateAreaControls(){
+  $("areaApply").disabled=!areaDirty;
+  $("areaRadius").disabled=areaMode==="screen";
+}
+function markAreaDirty(){
+  areaDirty=true;
+  invalidateLiveRequests();
+  loading=false;
+  forecastLoading=false;
+  tideLoading=false;
+  clearTimeout(refreshTimer);
+  invalidateForecast(!!selectedForecastTime);
+  closeForecastPanel();
+  closeTidePanel();
+  tideData=null;
+  currentSea={wind:null,gust:null,wave:null,period:null,updatedAt:null};
+  windSamples=[];
+  renderWindMarkers();
+  $("wind").textContent="-- m/s";
+  $("windDir").textContent="--";
+  $("gust").textContent="--";
+  $("wave").textContent="-- m";
+  $("period").textContent="周期 -- s";
+  $("compareSummary").textContent="";
+  $("place").textContent=placeName+"　("+rangeLabel()+")";
+  clearError();
+  updateAreaControls();
+  saveView();
+  setStatus(AREA_PENDING);
+}
 
 let windSamples=[];
 let currentSea={wind:null,gust:null,wave:null,period:null,updatedAt:null};
@@ -405,7 +470,8 @@ function surfaceSector(dir){
   if(!Number.isFinite(dir))return null;
   return (Math.round((((dir%360)+360)%360)/22.5)%16)*22.5;
 }
-async function buildCenterSurfaceForecast(hourly,precisionMeta=[]){
+async function buildCenterSurfaceForecast(hourly,precisionMeta,req){
+  const point={...center};
   const speeds=hourly&&hourly.wind_speed_10m||[];
   const dirs=hourly&&hourly.wind_direction_10m||[];
   const sectors=[...new Set(dirs.map(surfaceSector).filter(Number.isFinite))];
@@ -418,19 +484,20 @@ async function buildCenterSurfaceForecast(hourly,precisionMeta=[]){
       if(i>=sectors.length)return;
       const dir=sectors[i];
       const p=await terrainAdjustPoint(
-        {lat:center.lat,lng:center.lng},
+        point,
         {speed:1,dir},
         {skipCalibration:true}
       );
       profiles.set(dir,p);
     }
   }));
+  if(req!==forecastRequestSeq)return;
   surfaceForecastValues=speeds.map((sp,i)=>{
     const dir=dirs[i],sector=surfaceSector(dir),p=profiles.get(sector);
     if(!Number.isFinite(sp)||!Number.isFinite(dir)||!p||!Number.isFinite(p.rawSurfaceSpeed))return null;
     const rawSpeed=sp*p.rawSurfaceSpeed;
     const rawDir=p.rawSurfaceDir;
-    const learned=learnedCorrection({lat:center.lat,lng:center.lng},rawDir,rawSpeed);
+    const learned=learnedCorrection(point,rawDir,rawSpeed);
     const meta=precisionMeta[i]||{};
     const accuracyPct=surfaceForecastAccuracy(p.confidence,meta,learned.n);
     return{
@@ -910,7 +977,11 @@ async function fetchWithTimeout(url,options={},timeoutMs=12000){
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
   try{
-    return await fetch(url,{...options,signal:ctrl.signal});
+    const response=await fetch(url,{...options,signal:ctrl.signal});
+    if(response.headers.get("X-OKA-Weather-Provider")==="blocked"){
+      throw new Error("業務利用に対応した風・海況データの提供元を確認中です。");
+    }
+    return response;
   }catch(e){
     if(e&&e.name==="AbortError")throw new Error("通信タイムアウト");
     throw e;
@@ -1398,7 +1469,7 @@ function parseJmaTideText(text,station,yearHint){
 async function fetchJmaTable(year,station){
   const key=year+":"+station.code;
   if(jmaTideCache.has(key))return jmaTideCache.get(key);
-  const url=new URL("../jma-tide/"+year+"/"+station.code+".txt",location.href);
+  const url=new URL(year+"/"+station.code+".txt","https://www.data.jma.go.jp/kaiyou/data/db/tide/suisan/txt/");
   const r=await fetchWithTimeout(url,{cache:"no-store"},8000);
   if(!r.ok)throw new Error("JMA潮位表 "+r.status);
   const text=await r.text();
@@ -1762,6 +1833,7 @@ function renderSelectedTideDay(data){
   $("tideEvents").replaceChildren(frag);
 }
 async function loadTidePanel(){
+  if(areaDirty){setStatus(AREA_PENDING);return;}
   const req=++tideRequestSeq;
   tideLoading=true;
   closeForecastPanel();
@@ -1799,6 +1871,7 @@ async function loadTidePanel(){
     updateTideWeekSelection(false);
     renderSelectedTideDay(tideData);
   }catch(e){
+    if(req!==tideRequestSeq)return;
     $("tideLoading").style.display="block";
     $("tideLoading").textContent="潮データを取得できません："+(e.message||e);
     $("tideChart").style.display="none";
@@ -1855,6 +1928,7 @@ function updateLearningBadge(){
     :"この周辺の学習はまだありません。携帯風速計などの約2m実測を登録できます。";
 }
 function openLearningPanel(){
+  if(areaDirty){setStatus(AREA_PENDING);return;}
   clearError();
   if(!modelInfo().localTerrain){
     showError("実測学習は「精密地表風」をONにしてから使えます");
@@ -2319,8 +2393,8 @@ function renderMap(){
   if(!w||!h)return;
   const cp=project(center.lat,center.lng,zoom);
   const left=cp.x-w/2, top=cp.y-h/2;
-  const minX=Math.floor(left/TILE)-1, maxX=Math.floor((left+w)/TILE)+1;
-  const minY=Math.floor(top/TILE)-1, maxY=Math.floor((top+h)/TILE)+1;
+  const minX=Math.floor(left/TILE), maxX=Math.floor((left+w-1)/TILE);
+  const minY=Math.floor(top/TILE), maxY=Math.floor((top+h-1)/TILE);
   const count=Math.pow(2,zoom);
   const frag=document.createDocumentFragment();
   for(let ty=minY;ty<=maxY;ty++){
@@ -2392,21 +2466,10 @@ async function gsiSearch(q){
   if(!c||c.length<2)return null;
   return{lat:Number(c[1]),lng:Number(c[0]),name:(a[0].properties&&a[0].properties.title)||q};
 }
-async function nominatimSearch(q){
-  const u=new URL("https://nominatim.openstreetmap.org/search");
-  u.searchParams.set("format","jsonv2");u.searchParams.set("q",q);u.searchParams.set("limit","1");
-  u.searchParams.set("countrycodes","jp");u.searchParams.set("accept-language","ja");
-  const r=await fetchWithTimeout(u,{headers:{"Accept":"application/json"}},10000);
-  if(!r.ok)return null;
-  const a=await r.json();
-  if(!a.length)return null;
-  return{lat:Number(a[0].lat),lng:Number(a[0].lon),name:a[0].display_name};
-}
 async function geocode(q){
   const c=parseCoord(q);if(c)return{...c,name:q};
   const qs=addressQueries(q);
   for(const x of qs){try{const g=await gsiSearch(x);if(g)return g}catch(_){}}
-  for(const x of qs){try{const n=await nominatimSearch(x);if(n)return n}catch(_){}}
   throw new Error("地点が見つかりません。地名だけでも試せます");
 }
 
@@ -2652,7 +2715,7 @@ async function loadForecast(){
     forecastRows=rows;
     forecastWave=wave;
     const hourly=forecastRows[0]&&forecastRows[0].hourly||{};
-    if(modelInfo().localTerrain)await buildCenterSurfaceForecast(hourly,forecastRows[0]&&forecastRows[0].precision_meta||[]);
+    if(modelInfo().localTerrain)await buildCenterSurfaceForecast(hourly,forecastRows[0]&&forecastRows[0].precision_meta||[],req);
     else surfaceForecastValues=[];
     if(req!==forecastRequestSeq)return;
     const times=forecastRows[0]&&forecastRows[0].hourly&&forecastRows[0].hourly.time;
@@ -2914,7 +2977,7 @@ function moveTo(c,name){
 
 const map=$("mapWrap");
 map.addEventListener("pointerdown",e=>{
-  if(e.target.closest("button"))return;
+  if(e.target.closest("button,a"))return;
   e.preventDefault();
   map.setPointerCapture(e.pointerId);
   const p=project(center.lat,center.lng,zoom);
@@ -3058,6 +3121,7 @@ $("tideChanceBadge").addEventListener("click",advanceTideChance);
 
 $("forecastList").addEventListener("scroll",scheduleForecastViewportCapture,{passive:true});
 $("forecastBtn").addEventListener("click",()=>{
+  if(areaDirty){setStatus(AREA_PENDING);return;}
   closeTidePanel();
   updateForecastTitle();
   if(forecastRows.length){$("forecastPlace").textContent=placeName;openForecastPanel();renderForecastList();}
@@ -3101,7 +3165,7 @@ $("locateBtn").addEventListener("click",()=>{
       if(req!==locationRequestSeq)return;
       showError("現在地エラー："+e.message);setStatus("現在地を取得できません");
     },
-    {enableHighAccuracy:true,timeout:12000,maximumAge:30000}
+    {enableHighAccuracy:false,timeout:12000,maximumAge:30000}
   );
 });
 
@@ -3123,8 +3187,9 @@ $("searchForm").addEventListener("submit",async e=>{
 });
 
 window.addEventListener("resize",scheduleMapRender);
-window.addEventListener("offline",()=>setStatus("📴 オフライン：最後の表示を保持"));
+window.addEventListener("offline",()=>setStatus(areaDirty?AREA_PENDING:"📴 オフライン：最後の表示を保持"));
 window.addEventListener("online",()=>{
+  if(areaDirty){setStatus(AREA_PENDING);return;}
   setStatus("🌐 再接続：更新します");
   scheduleRefresh();
 });
@@ -3136,12 +3201,21 @@ document.addEventListener("visibilitychange",()=>{
 $("areaMode").value=areaMode;$("areaRadius").value=areaRadius;
 $("areaMode").addEventListener("change",()=>{areaMode=$("areaMode").value;markAreaDirty();renderMap();});
 $("areaRadius").addEventListener("change",()=>{areaRadius=Math.max(1,Math.min(30,Number($("areaRadius").value)||5));$("areaRadius").value=areaRadius;markAreaDirty();renderMap();});
-$("areaApply").addEventListener("click",()=>{areaDirty=false;saveView();if(selectedForecastTime)refreshSelectedForecast();else refreshData();});
+$("areaApply").addEventListener("click",()=>{
+  if(!areaDirty)return;
+  areaDirty=false;
+  updateAreaControls();
+  saveView();
+  if(selectedForecastTime)refreshSelectedForecast();
+  else refreshData();
+});
 window.addEventListener("pagehide",saveView);
 updateModelUI();
 updateCompareButton();
+updateAreaControls();
+if(areaDirty)markAreaDirty();
 renderMap();
-refreshData();
+if(!areaDirty)refreshData();
 })();
 </script>
 </body>

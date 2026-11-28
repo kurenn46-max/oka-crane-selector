@@ -54,7 +54,7 @@ jobs:
           printf '%s\n' "$sdk/cmdline-tools/latest/bin" "$sdk/platform-tools" >> "$GITHUB_PATH"
       - name: Build and lint APK
         run: |
-          gradle -p android-v4 --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest \
+          gradle -p android-v4 --no-daemon :app:assembleDebug :app:lintDebug :app:assembleRelease :app:assembleDebugAndroidTest \
             2>&1 | tee qa-evidence/build.log
       - name: Confirm package, signature, and SHA-256
         run: |
@@ -62,11 +62,19 @@ jobs:
           tools_dir="$ANDROID_HOME/build-tools/35.0.0"
           "$tools_dir/apksigner" verify --verbose --print-certs "$apk" | tee qa-evidence/signature.txt
           "$tools_dir/aapt" dump badging "$apk" > qa-evidence/apk-info.txt
-          grep -F "package: name='jp.oka.surfacewind.qa' versionCode='400' versionName='4.0-alpha03-reconstructed'" qa-evidence/apk-info.txt
+          grep -F "package: name='jp.oka.surfacewind.qa' versionCode='40004' versionName='4.0-qa'" qa-evidence/apk-info.txt
           grep -Fx "targetSdkVersion:'35'" qa-evidence/apk-info.txt
           sha256sum "$apk" > qa-evidence/SHA256SUMS
           git rev-parse HEAD > qa-evidence/commit.txt
-      - name: Browser regression and reconstructed asset checks
+          candidate=android-v4/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$tools_dir/aapt" dump badging "$candidate" > qa-evidence/release-info.txt
+          grep -F "package: name='jp.oka.surfacewind' versionCode='40004' versionName='4.0'" qa-evidence/release-info.txt
+          grep -Fx "targetSdkVersion:'35'" qa-evidence/release-info.txt
+          sha256sum "$candidate" >> qa-evidence/SHA256SUMS
+          unzip -p "$apk" assets/index.html > qa-evidence/packaged-index.html
+          cmp qa-evidence/packaged-index.html android-v4/app/src/main/assets/index.html
+          unzip -p "$candidate" assets/index.html | cmp - qa-evidence/packaged-index.html
+      - name: Browser regression and packaged asset checks
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
@@ -77,7 +85,7 @@ jobs:
             for version in 37 38 39 310 311 312; do
               node "scripts/e2e-wind-wave-v${version}.mjs"
             done
-            node scripts/e2e-surface-wind-android.mjs android-v4/app/build/generated/surfaceWind/assets/index.html
+            node scripts/e2e-surface-wind-android.mjs qa-evidence/packaged-index.html
           } 2>&1 | tee qa-evidence/browser-tests.log
       - name: Enable KVM
         run: |
@@ -112,5 +120,12 @@ jobs:
         with:
           name: surface-wind-v4-qa-apk
           path: android-v4/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Save unsigned release candidate for owner signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: surface-wind-v4-unsigned-release
+          path: android-v4/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14

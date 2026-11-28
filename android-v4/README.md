@@ -1,28 +1,35 @@
-# OKA Surface Wind V4 Android QA
+# OKA Surface Wind V4 Android
 
-このブランチの Android 実装は、GitHub 上の V3.12 のソースと Alpha02・Alpha03 の差分記録から再構成したものです。元の Android ZIP と Alpha01 の範囲モード・半径 UI は回収できていません。V3.12 と同じモデル別範囲で、地図移動後の範囲決定、古い応答の無視、未決定状態の復元を実装しています。
+添付の Alpha03 ZIP を取り込み、資産 `app/src/main/assets/index.html` が既存記録の SHA-256 と一致することを確認した。
 
-Android SDK 35、Build Tools 35.0.0、JDK 17、Gradle 8.9、Node.js を用意します。リポジトリのルートで次を実行します。
+- ZIP SHA-256 `05846aa1692d2464cbd5d19a38caccfd055363dd81151307c12d89008995e27b`
+- 取込時の HTML SHA-256 `26f78e0ca025194853dea453033df3782417adf1b0431bf90d91f1cb7c85b3b9`
+- 半径選択、画面範囲、範囲決定と端末内の復元を維持。範囲変更前の応答の表示を防ぎ、Android 15 の画面領域を調整した。
+
+## ビルドと検証
+
+Android SDK 35、Build Tools 35.0.0、JDK 17、Gradle 8.9 を用意する。リポジトリのルートから実行する。
 
 ```sh
-gradle -p android-v4 --no-daemon :app:assembleDebug :app:lintDebug
+gradle -p android-v4 --no-daemon :app:assembleDebug :app:lintDebug :app:assembleRelease
 adb install android-v4/app/build/outputs/apk/debug/app-debug.apk
 gradle -p android-v4 --no-daemon :app:connectedDebugAndroidTest
 ```
 
-`surface-wind-v4-autonomous` の Actions は無料の公開リポジトリ標準ランナーを使います。従来のブラウザ回帰シナリオ、Android 画面の追加シナリオ、Android 15 エミュレーターのテスト、デバッグ署名・パッケージ名・対象 SDK の照合を行います。テストに成功した実行だけが QA APK を保存します。ライブ API の稼働確認、実機の許可ダイアログと現在地、元 ZIP との照合は別に記録します。
+対象ブランチの Actions は公開リポジトリの無料標準ランナーを使う。V3.7〜V3.12 のブラウザ回帰、APK から取り出した HTML のテスト、Android 15 エミュレーターのテスト、署名・パッケージ・対象 SDK を照合する。ブラウザの予報応答は固定データで、エミュレーターは外部通信を止めた状態で試験する。QA APK は `jp.oka.surfacewind.qa` で、正式パッケージとは別にインストールされる。正式パッケージ `jp.oka.surfacewind` の成果物は未署名で、所有者の端末で署名するまでインストールできない。
 
-## 通信先と配布条件
+## 外部サービスと配布判定
 
-| 対象 | 利用と確認事項 |
+| 対象 | 確認事項 |
 |---|---|
-| [Open-Meteo 規約](https://open-meteo.com/en/terms) | 風・海況の取得。データの出典を画面に表示し、精密地表風はこのアプリの推定。無料 API は非商用と利用量制限が条件。公開対象の利用形態と想定負荷を配布前に確認する。 |
-| [OpenStreetMap タイル規約](https://operations.osmfoundation.org/policies/tiles/) | タイルは可視範囲に限定し、出典とコピーライトリンクを画面に表示。WebView の識別子とリファラー方針を設定し、通常の HTTP キャッシュを使用。配布前に実機のリクエストヘッダーとキャッシュ挙動を確認する。 |
-| [Nominatim 規約](https://operations.osmfoundation.org/policies/nominatim/) | Android からこのサービスへの検索フォールバックを外し、入力を二つの検索事業者へ転送する経路を削減。地名検索は地理院の検索、座標入力は端末内処理。 |
-| [国土地理院 利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) | 標高タイルと地名検索。画面に出典と標高タイルへのリンクを掲載。検索サービスのアプリからの利用条件と CORS を配布前に確認する。 |
-| [気象庁 利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html) | GitHub Pages 版は CI で舞鶴・敦賀の潮位表を取得している。Android QA APK では潮位表を同梱しておらず、Open-Meteo の推定にフォールバックする。 |
-| AndroidX | WebKit とテスト依存は Apache-2.0。公開 APK の依存関係・NOTICE を対象ビルドで照合する。 |
+| [Open-Meteo](https://open-meteo.com/en/terms) | 無料サービスは非商用に限定される。業務用 QA ではアプリからの風・海況への無料 API 通信を遮断し、日本語で取得停止を表示する。 |
+| [MET Norway](https://api.met.no/doc/TermsOfService) | 代替候補として京都の公開座標の位置予報を取得した。風速・風向は確認したが、同じ応答に瞬間風速・波高・潮位や複数モデルの値はない。アプリ全体の合算リクエスト数、キャッシュ、帰属および日本沿岸のデータを個別に検証する必要がある。 |
+| [OpenStreetMap 地図タイル](https://operations.osmfoundation.org/policies/tiles/) | タイルは可視範囲に限定し、出典・識別用 UA・リファラー方針を設定。HTTP キャッシュを利用する。 |
+| [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) | Android からの予備検索経路を外した。地名検索は地理院、座標入力は端末内で処理する。 |
+| [国土地理院](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html) | 出典とデータ加工の説明を表示する。公開地点で地名検索と標高タイルの HTTP 応答・CORS を確認した。 |
+| [気象庁](https://www.jma.go.jp/jma/kishou/info/coment.html) | 舞鶴と敦賀の潮位表を公式 HTTPS URL から取得する。2件の公式データで HTTP 200 と CORS を確認し、固定データで画面表示を検証する。 |
+| AndroidX | 依存の Apache 2.0 ライセンスと通知を APK に同梱する。 |
 
-アプリは位置情報を Android の許可後に取得します。地図の表示範囲をタイル提供元に、地点座標を予報提供元に、検索語を地名検索先に送信します。地点・実測学習データは端末内に保存されます。API キーや署名鍵をソースに含めません。
+Android が許可した場合に端末の概算位置を取得する。地図の表示範囲は地図提供元へ、入力した地名は地理院へ送信される。地点と実測学習データは端末内に保存される。API キーと正式署名鍵はリポジトリに保管しない。
 
-QA APK のパッケージ名は `jp.oka.surfacewind.qa` です。正式配布には元ソース照合、外部サービス条件確認、正式署名、実機チェックを記録します。
+正式配布には、業務利用を許す無料の予報経路で風・海況の機能を検証し、所有者管理の正式署名でインストールと更新の互換性を確認する。
