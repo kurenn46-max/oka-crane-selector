@@ -23,7 +23,7 @@ jobs:
           sleep 5
           timeout 300 ollama pull qwen2.5-coder:3b
           python3 - <<'PY'
-          import ast, json, urllib.request, time, operator
+          import ast, json, urllib.request, time, operator, re
           ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mod:operator.mod,ast.Mult:operator.mul}
           def calc(n,x):
               if isinstance(n,ast.Name) and n.id=='deg': return x
@@ -32,15 +32,24 @@ jobs:
               raise ValueError('unsupported expression')
           def judge(s,offset):
               s=s.strip()
-              if s.startswith('```'): s='\n'.join(s.splitlines()[1:-1])
+              blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',s,re.S)
+              if blocks:
+                  assert len(blocks)==1, 'ambiguous code blocks'
+                  s=blocks[0].strip()
               t=ast.parse(s)
               assert len(t.body)==1 and isinstance(t.body[0],ast.FunctionDef)
               f=t.body[0]
-              assert f.name=='normalize' and len(f.body)==1 and isinstance(f.body[0],ast.Return)
+              assert f.name=='normalize' and len(f.body) in (1,2) and isinstance(f.body[-1],ast.Return)
+              expr=f.body[-1].value
+              if len(f.body)==2:
+                  a=f.body[0]
+                  assert isinstance(a,ast.Assign) and len(a.targets)==1 and isinstance(a.targets[0],ast.Name)
+                  assert isinstance(expr,ast.Name) and expr.id==a.targets[0].id
+                  expr=a.value
               assert [a.arg for a in f.args.args]==['deg']
               assert len(list(ast.walk(t)))<80
               for x in range(-1080,1081):
-                  if calc(f.body[0].value,x)!=(x+offset)%360: return False,x
+                  if calc(expr,x)!=(x+offset)%360: return False,x
               return True,None
           def ask(prompt):
               req=urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(dict(model='qwen2.5-coder:3b',prompt=prompt,stream=False,options=dict(temperature=0,num_ctx=2048,num_predict=120))).encode(),headers={'Content-Type':'application/json'})
