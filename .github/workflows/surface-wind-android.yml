@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   android:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -104,6 +104,7 @@ jobs:
             echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-surface-wind-kvm.rules
             sudo udevadm control --reload-rules
             sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle --timeout=10
           fi
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
             printf '%s\n' 'disable=false' 'image=google_apis' >> "$GITHUB_OUTPUT"
@@ -117,6 +118,7 @@ jobs:
         env:
           # Emulator 37 requires explicit opt-in to TCG on hosts without /dev/kvm.
           ANDROID_I_WANT_MY_TCG: 'yes'
+          SURFACE_WIND_SOFTWARE_EMULATOR: ${{ steps.acceleration.outputs.disable }}
         uses: ReactiveCircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
         with:
           api-level: 36

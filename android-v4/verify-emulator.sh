@@ -43,6 +43,24 @@ stage=install-tests
 timeout 120s adb install --no-streaming -r -t \
   android-v4/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
+if [[ "${SURFACE_WIND_SOFTWARE_EMULATOR:-false}" = true ]]; then
+  # sys.boot_completed can precede the boot broadcasts and launcher startup.
+  # Starting instrumentation during that work previously caused a startup ANR.
+  stage=settle-software-emulator
+  timeout 60s adb shell am wait-for-broadcast-idle 2>&1 \
+    | tee qa-evidence/boot-broadcasts.txt || true
+  {
+    for ((sample=0; sample<12; sample++)); do
+      pressure="$(timeout 10s adb shell cat /proc/pressure/cpu 2>/dev/null)" || break
+      printf '%s %s\n' "$(date -u +%FT%TZ)" "$pressure"
+      if awk -F '[ =]' '$1 == "some" && $3 < 40 { idle=1 } END { exit !idle }' <<< "$pressure"; then
+        break
+      fi
+      sleep 5
+    done
+  } | tee qa-evidence/boot-cpu-pressure.txt
+fi
+
 stage=instrumentation
 timeout 7m adb shell am instrument -w -r \
   jp.oka.surfacewind.forecastqa.test/androidx.test.runner.AndroidJUnitRunner \
