@@ -444,7 +444,7 @@ function markAreaDirty(){
   closeTidePanel();
   tideData=null;
   currentSea={wind:null,gust:null,wave:null,period:null,updatedAt:null};
-  windSamples=[];
+  // Keep geographically anchored samples while selecting a new area.
   renderWindMarkers();
   $("wind").textContent="-- m/s";
   $("windDir").textContent="--";
@@ -456,7 +456,7 @@ function markAreaDirty(){
   clearError();
   updateAreaControls();
   saveView();
-  setStatus(AREA_PENDING);
+  setStatus(AREA_PENDING+(windSamples.length?" / 地図は前回取得データ":""));
 }
 
 let windSamples=[];
@@ -2322,6 +2322,7 @@ function renderWindMarkers(){
   const layer=$("windLayer");layer.replaceChildren();
   const wrap=$("mapWrap"),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
   const cp=project(center.lat,center.lng,zoom),stride=modelInfo().localTerrain?localRenderStride():1;
+  const occupied=[];
   windSamples.forEach(x=>{
     if(!Number.isFinite(x.speed)||!Number.isFinite(x.dir))return;
     if(modelInfo().localTerrain&&!x.isCenter&&Number.isFinite(x.gx)&&Number.isFinite(x.gy)){
@@ -2329,6 +2330,8 @@ function renderWindMarkers(){
     }
     const p=project(x.lat,x.lng,zoom),sx=w/2+(p.x-cp.x),sy=h/2+(p.y-cp.y);
     if(sx<-70||sx>w+70||sy<-70||sy>h+70)return;
+    if(occupied.some(q=>Math.abs(q.x-sx)<100&&Math.abs(q.y-sy)<64))return;
+    occupied.push({x:sx,y:sy});
     const el=document.createElement("div");el.className="marker"+(x.compareLevel?(" "+x.compareLevel):"");
     el.style.left=sx+"px";el.style.top=sy+"px";
     const to=(x.dir+180)%360,prefix=x.estimated?"≈":"";
