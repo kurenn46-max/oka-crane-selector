@@ -1,0 +1,60 @@
+name: Night calculator benchmark
+on:
+  pull_request:
+    paths: ['.github/workflows/night-calculator-probe.yml']
+permissions: {}
+jobs:
+  calculator:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Generate calculator engine and independently evaluate
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 300 ollama pull qwen2.5-coder:3b
+          python3 - <<'PY'
+          import ast,operator,json,re,urllib.request,pathlib
+          ops={'+':operator.add,'-':operator.sub,'*':operator.mul,'/':operator.truediv}
+          expected={'+':'Add','-':'Sub','*':'Mult','/':'Div'}
+          cases=[(a,b) for a in [-12,-1,0,0.5,2,128] for b in [-3,-0.5,0,1,4]]
+          def ask(p):
+              req=urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(dict(model='qwen2.5-coder:3b',prompt=p,stream=False,options=dict(temperature=0,num_ctx=2048,num_predict=180))).encode(),headers={'Content-Type':'application/json'})
+              return json.load(urllib.request.urlopen(req,timeout=90))['response']
+          out=[]
+          for i,(sym,name) in enumerate(zip(ops,['add','subtract','multiply','divide'])):
+              p=f'Write Python function def {name}(a,b) with a single return expression implementing arithmetic {sym}. For division allow Python ZeroDivisionError. Return only function.'
+              for attempt in range(2):
+                  s=ask(p)
+                  try:
+                      blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',s,re.S)
+                      assert len(blocks)<=1
+                      t=ast.parse((blocks[0] if blocks else s).strip())
+                      assert len(t.body)==1 and isinstance(t.body[0],ast.FunctionDef)
+                      f=t.body[0]
+                      assert f.name==name and [a.arg for a in f.args.args]==['a','b'] and len(f.body)==1 and isinstance(f.body[0],ast.Return)
+                      e=f.body[0].value
+                      assert isinstance(e,ast.BinOp) and isinstance(e.left,ast.Name) and isinstance(e.right,ast.Name)
+                      assert e.left.id=='a' and e.right.id=='b' and type(e.op).__name__ in expected.values()
+                      actual=ops[next(k for k,v in expected.items() if v==type(e.op).__name__)]
+                      for a,b in cases:
+                          if sym=='/' and b==0:
+                              try:actual(a,b)
+                              except ZeroDivisionError:continue
+                              raise AssertionError('zero division not rejected')
+                          assert actual(a,b)==ops[sym](a,b),(a,b)
+                      out.append(ast.unparse(f))
+                      print(json.dumps(dict(function=name,attempt=attempt,passed=True,cases=len(cases),response=s)),flush=True)
+                      break
+                  except Exception as ex:
+                      print(json.dumps(dict(function=name,attempt=attempt,passed=False,error=str(ex),response=s)),flush=True)
+                      p+=' Previous answer rejected. Use exactly one return expression with a and b and the requested operator.'
+              else:raise SystemExit('NEEDS_NIGHT_REVIEW '+name)
+          pathlib.Path('/tmp/calculator_engine.py').write_text('\n\n'.join(out))
+          print('CALCULATOR_ENGINE_PASS 120 cases; generated functions saved in runner; no arbitrary code execution')
+          PY
