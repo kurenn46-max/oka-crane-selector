@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 defaults:
   run:
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   android:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 32
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -35,6 +36,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.9'
+      - name: Read previous Android 16 diagnostics
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p qa-evidence
+          if timeout 20s gh api "repos/$GITHUB_REPOSITORY/actions/jobs/141000842067/logs" > "$RUNNER_TEMP/previous-android.log" 2>/dev/null; then
+            grep -E 'KVM (unavailable|available)$|Emulator booted|Timeout waiting for emulator|Starting [0-9]+ tests|FAILED|AssertionError|Public test point|Android Gradle plugin requires|Execution failed for task' \
+              "$RUNNER_TEMP/previous-android.log" | tail -35 > qa-evidence/previous-android-diagnostics.txt || true
+            cat qa-evidence/previous-android-diagnostics.txt
+            if grep -q 'Emulator booted' qa-evidence/previous-android-diagnostics.txt; then
+              echo "::notice title=Previous Android 16 run::The emulator booted. See the instrumentation diagnostics in the build log."
+            fi
+          else
+            echo 'Previous Android log unavailable on runner.' | tee qa-evidence/previous-android-diagnostics.txt
+          fi
       - name: Install checked Android command-line tools
         run: |
           mkdir -p qa-evidence
@@ -103,7 +119,7 @@ jobs:
         id: acceleration
         run: |
           if [ -c /dev/kvm ]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-surface-wind-kvm.rules
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-surface-wind-kvm.rules
             sudo udevadm control --reload-rules
             sudo udevadm trigger --name-match=kvm
           fi
@@ -113,6 +129,7 @@ jobs:
           else
             printf '%s\n' 'disable=true' 'image=default' >> "$GITHUB_OUTPUT"
             echo 'KVM unavailable; using software acceleration mode' | tee qa-evidence/emulator-acceleration.txt
+            echo "::notice title=Emulator acceleration::Software emulation selected because /dev/kvm is unavailable."
           fi
       - name: Android 16 emulator
         env:
