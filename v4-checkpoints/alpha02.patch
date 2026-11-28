@@ -1,0 +1,11 @@
+--- a/index.html
++++ b/index.html
+@@ -392,1 +392,1 @@
+-function markAreaDirty(){areaDirty=true;clearTimeout(refreshTimer);saveView();setStatus("範囲を選択中：範囲決定を押してください");}
++function markAreaDirty(){areaDirty=true;dataRequestSeq++;loading=false;clearTimeout(refreshTimer);saveView();setStatus("範囲を選択中：範囲決定を押してください");}
+@@ -2755,1 +2755,2 @@
+ async function refreshSelectedForecast(){
++  if(areaDirty)return;
+@@ -2810,1 +2811,2 @@
+ async function refreshData(){
++  if(areaDirty)return;
