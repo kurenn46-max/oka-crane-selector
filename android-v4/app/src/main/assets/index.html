@@ -776,7 +776,8 @@ function blendPrecisionForecastRows(sets,ps){
       const weights=precisionWeightsForValues(p,base.dir,valid);
       const b=blendWindValues(valid,weights);
       speeds.push(b.speed);dirs.push(b.dir);
-      metas.push(precisionMeta(valid,weights,i,p,b.dir));
+      const leadHours=Math.max(0,(Date.parse(iso)-Date.now())/3600000);
+      metas.push(precisionMeta(valid,weights,leadHours,p,b.dir));
     }
     return{hourly:{time:times,wind_speed_10m:speeds,wind_direction_10m:dirs},precision_meta:metas};
   });

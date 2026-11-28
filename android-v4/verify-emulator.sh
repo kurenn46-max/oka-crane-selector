@@ -10,3 +10,5 @@ timeout 15s adb shell dumpsys webviewupdate > qa-evidence/webview.txt
 timeout 15s adb shell settings get global airplane_mode_on | tee qa-evidence/network-mode.txt
 timeout 8m gradle -p android-v4 --no-daemon :app:connectedDebugAndroidTest \
   2>&1 | tee qa-evidence/android-tests.log
+timeout 15s adb logcat -d -s SurfaceWindLive:I '*:S' | tee qa-evidence/device-live-forecast.txt
+grep -F 'Public test point 36,135.5:' qa-evidence/device-live-forecast.txt

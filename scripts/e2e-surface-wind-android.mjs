@@ -6,7 +6,7 @@ const html = readFileSync(process.argv[2], "utf8");
 const provider = readFileSync(process.argv[3], "utf8");
 const hour = 3600000;
 const start = Math.floor(Date.now() / (6*hour)) * 6 * hour;
-const times = Array.from({length:63}, (_,i) => new Date(start + i*3*hour).toISOString());
+const times = Array.from({length:63}, (_,i) => new Date(start + i*3*hour).toISOString().replace(".000Z","Z"));
 const origin = "https://appassets.androidplatform.net";
 const pageUrl = origin + "/assets/index.html";
 const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_PATH});

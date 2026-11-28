@@ -82,11 +82,15 @@ public final class SurfaceWindDeviceTest {
                 Log.i("SurfaceWindLive", "Public test point 36,135.5: " + evaluate(scenario, display)
                         + " | " + evaluate(scenario, "document.getElementById('error').textContent"));
             }
+            evaluate(scenario, "document.querySelector('#compareBtn').click()");
+            awaitTrue(scenario, "document.querySelector('#compareSummary').textContent.includes('3モデル比較：')");
+
         }
     }
 
     private static void awaitPage(ActivityScenario<MainActivity> scenario) throws Exception {
-        awaitTrue(scenario, "Boolean(document.querySelector('#areaApply'))");
+        awaitTrue(scenario, "Boolean(document.querySelector('#areaApply')) && "
+                + "document.querySelector('#status').textContent !== '起動しています…'");
     }
 
     private static void awaitTrue(ActivityScenario<MainActivity> scenario, String script)

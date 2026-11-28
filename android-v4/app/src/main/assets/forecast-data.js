@@ -78,7 +78,7 @@ const OkaForecast = (() => {
       const u = data.wind_u_10m[i], v = data.wind_v_10m[i];
       if (!validDate(t) || !Number.isFinite(u) || !Number.isFinite(v)) return;
       const gust = data[model.gust]?.[i];
-      time.push(t);
+      time.push(new Date(t).toISOString());
       wind_speed_10m.push(Math.hypot(u, v));
       wind_direction_10m.push((Math.atan2(-u, -v) * 180 / Math.PI + 360) % 360);
       wind_gusts_10m.push(Number.isFinite(gust) && gust >= 0 ? gust : null);
@@ -143,7 +143,9 @@ const OkaForecast = (() => {
       const to = Date.now() + hours * HOUR;
       indices = time.map((t,i) => i).filter(i => Date.parse(time[i]) >= Date.now() - 3 * HOUR && Date.parse(time[i]) <= to);
     } else {
-      const index = mode === "exact" ? time.indexOf(target) : nearestTime(time, target, 3.1 * HOUR);
+      const index = mode === "exact"
+        ? time.findIndex(t => Date.parse(t) === Date.parse(target))
+        : nearestTime(time, target, 3.1 * HOUR);
       indices = index < 0 ? [] : [index];
     }
     const hourly = Object.fromEntries(Object.entries(source).map(([name, values]) =>
