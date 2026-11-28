@@ -1,6 +1,7 @@
 name: Local model comparison
 on:
   pull_request:
+    types: [opened, reopened]
     branches: [main]
     paths: ['.github/workflows/ollama-model-comparison.yml']
 permissions: {}
