@@ -90,8 +90,6 @@ jobs:
             done
             node scripts/e2e-surface-wind-android.mjs qa-evidence/packaged-index.html qa-evidence/forecast-data.js
           } 2>&1 | tee qa-evidence/browser-tests.log
-      - name: Check live licensed providers at a public point
-        run: node scripts/check-surface-wind-live.mjs | tee qa-evidence/live-forecast.json
       - name: Save build-checked QA APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -129,6 +127,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu software -feature -Vulkan -noaudio -no-boot-anim -camera-back none -camera-front none
           script: bash android-v4/verify-emulator.sh
+      - name: Check live licensed providers from the host
+        if: always()
+        continue-on-error: true
+        env:
+          NODE_USE_ENV_PROXY: '1'
+        run: node scripts/check-surface-wind-live.mjs 2> >(tee qa-evidence/live-host-error.txt >&2) | tee qa-evidence/live-forecast.json
       - name: Save diagnostic and test evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
