@@ -1,0 +1,97 @@
+name: Surface Wind Android QA
+
+on:
+  push:
+    branches: [surface-wind-v4-autonomous]
+    paths:
+      - .github/workflows/surface-wind-android.yml
+      - android-v4/**
+      - scripts/**
+      - wind-wave-1km-v32/index.html
+
+permissions:
+  contents: read
+
+concurrency:
+  group: surface-wind-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+        with:
+          gradle-version: '8.9'
+      - name: Build and lint APK
+        run: |
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          mkdir -p qa-evidence
+          gradle -p android-v4 --no-daemon :app:assembleDebug :app:lintDebug :app:assembleDebugAndroidTest \
+            2>&1 | tee qa-evidence/build.log
+      - name: Confirm package, signature, and SHA-256
+        run: |
+          apk=android-v4/app/build/outputs/apk/debug/app-debug.apk
+          tools_dir="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools_dir/apksigner" verify --verbose --print-certs "$apk" | tee qa-evidence/signature.txt
+          "$tools_dir/aapt" dump badging "$apk" > qa-evidence/apk-info.txt
+          grep -F "package: name='jp.oka.surfacewind.qa' versionCode='400' versionName='4.0-alpha03-reconstructed'" qa-evidence/apk-info.txt
+          grep -Fx "targetSdkVersion:'35'" qa-evidence/apk-info.txt
+          sha256sum "$apk" > qa-evidence/SHA256SUMS
+          git rev-parse HEAD > qa-evidence/commit.txt
+      - name: Browser regression and reconstructed asset checks
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          {
+            for version in 33 34 35 36 37 38 39 310 311 312; do
+              node "scripts/build-wind-wave-v${version}.mjs"
+            done
+            for version in 37 38 39 310 311 312; do
+              node "scripts/e2e-wind-wave-v${version}.mjs"
+            done
+            node scripts/e2e-surface-wind-android.mjs android-v4/app/build/generated/surfaceWind/assets/index.html
+          } 2>&1 | tee qa-evidence/browser-tests.log
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-surface-wind-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+      - name: Android 15 emulator
+        uses: ReactiveCircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 300
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash android-v4/verify-emulator.sh
+      - name: Save diagnostic and test evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: surface-wind-android-evidence
+          path: |
+            qa-evidence/
+            android-v4/app/build/reports/lint-results-debug.*
+            android-v4/app/build/outputs/androidTest-results/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Save verified QA APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: surface-wind-v4-qa-apk
+          path: android-v4/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

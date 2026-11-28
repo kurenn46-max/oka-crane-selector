@@ -1,0 +1,65 @@
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
+
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'jp.oka.surfacewind'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'jp.oka.surfacewind'
+        minSdk 26
+        targetSdk 35
+        versionCode 400
+        versionName '4.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.qa'
+            versionNameSuffix '-alpha03-reconstructed'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+abstract class PrepareWindAssets extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getSources()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+    @Inject abstract ExecOperations getExecOperations()
+
+    @TaskAction
+    void generate() {
+        execOperations.exec {
+            workingDir project.rootDir.parentFile
+            commandLine 'node', 'scripts/build-surface-wind-android.mjs', outputDirectory.get().asFile
+        }
+    }
+}
+
+def repo = rootProject.projectDir.parentFile
+def prepareWindAssets = tasks.register('prepareWindAssets', PrepareWindAssets) {
+    sources.from(fileTree(new File(repo, 'scripts')) {
+        include 'build-*.mjs', 'v*.txt'
+    }, new File(repo, 'wind-wave-1km-v32/index.html'))
+    outputDirectory.set(layout.buildDirectory.dir('generated/surfaceWind/assets'))
+}
+androidComponents.onVariants { variant ->
+    variant.sources.assets.addGeneratedSourceDirectory(prepareWindAssets) { it.outputDirectory }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+    androidTestImplementation 'androidx.test:core:1.6.1'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

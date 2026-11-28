@@ -1,0 +1,10 @@
+/android-v4/.gradle/
+/android-v4/**/build/
+/android-v4/local.properties
+/node_modules/
+/wind-wave-local-v33/
+/wind-wave-surface-v34/
+/wind-wave-surface-forecast-v35/
+/wind-wave-layer-forecast-v3[67]/
+/wind-wave-learned-surface-v3[89]/
+/wind-wave-learned-surface-v31[012]/
