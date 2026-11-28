@@ -7,6 +7,12 @@ record_device_evidence() {
   timeout 25s adb logcat -d -s SurfaceWindLive:I '*:S' \
     | tee qa-evidence/device-live-forecast.txt || true
   timeout 25s adb logcat -d -t 2500 > qa-evidence/android-logcat.txt 2>&1 || true
+  local display
+  display="$(grep -F 'Public test point 36,135.5:' qa-evidence/device-live-forecast.txt | tail -1 || true)"
+  if [[ -n "$display" ]]; then
+    display="${display#*Public test point 36,135.5: }"
+    echo "::notice title=Android-16 public-point display::${display//%/%25}"
+  fi
   if ((status != 0)); then
     echo "::error title=Android 16 test interrupted::Stage ${stage} exited with code ${status}"
   fi

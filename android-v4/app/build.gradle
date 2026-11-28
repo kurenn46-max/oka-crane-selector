@@ -20,7 +20,7 @@ android {
         debug {
             applicationIdSuffix '.forecastqa'
             versionNameSuffix '-forecast-qa'
-            resValue 'string', 'app_name', 'OKA Surface Wind V4 QA'
+            resValue 'string', 'app_name', 'OKA Surface Wind V4 予報QA'
         }
     }
     compileOptions {

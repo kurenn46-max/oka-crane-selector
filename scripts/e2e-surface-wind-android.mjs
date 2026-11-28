@@ -76,6 +76,8 @@ try {
   assert.equal(await page.locator("#wind").textContent(), "4.2 m/s");
   assert.equal(await page.locator("#gust").textContent(), "6.1 m/s");
   assert.equal(await page.locator("#wave").textContent(), "1.6 m");
+  assert.match(await page.locator("#status").textContent(),
+    /予報 \d+\/\d+ \d{2}時 \/ 発表 \d+\/\d+ \d{2}時/);
   assert.ok(await page.locator("#areaApply").isDisabled());
   console.log("PASS: the three forecast cards show wind, gust and wave");
 

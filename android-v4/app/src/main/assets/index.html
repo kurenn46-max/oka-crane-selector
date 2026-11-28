@@ -1806,8 +1806,7 @@ function forecastTimeLabel(iso,i){
   const first=forecastRows[0]&&forecastRows[0].hourly&&forecastRows[0].hourly.time&&forecastRows[0].hourly.time[0];
   const base=first?new Date(first):d;
   const hh=String(d.getHours()).padStart(2,"0");
-  if(i===0)return"現在";
-  if(d.getDate()===base.getDate())return hh+"時";
+  if(i!==0&&d.toDateString()===base.toDateString())return hh+"時";
   return (d.getMonth()+1)+"/"+d.getDate()+" "+hh+"時";
 }
 function openForecastPanel(){
