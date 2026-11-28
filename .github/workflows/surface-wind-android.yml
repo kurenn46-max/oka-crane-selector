@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 defaults:
   run:
@@ -36,21 +35,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.9'
-      - name: Read previous Android 16 diagnostics
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir -p qa-evidence
-          if timeout 20s gh api "repos/$GITHUB_REPOSITORY/actions/jobs/141000842067/logs" > "$RUNNER_TEMP/previous-android.log" 2>/dev/null; then
-            grep -E 'KVM (unavailable|available)$|Emulator booted|Timeout waiting for emulator|Starting [0-9]+ tests|FAILED|AssertionError|Public test point|Android Gradle plugin requires|Execution failed for task' \
-              "$RUNNER_TEMP/previous-android.log" | tail -35 > qa-evidence/previous-android-diagnostics.txt || true
-            cat qa-evidence/previous-android-diagnostics.txt
-            if grep -q 'Emulator booted' qa-evidence/previous-android-diagnostics.txt; then
-              echo "::notice title=Previous Android 16 run::The emulator booted. See the instrumentation diagnostics in the build log."
-            fi
-          else
-            echo 'Previous Android log unavailable on runner.' | tee qa-evidence/previous-android-diagnostics.txt
-          fi
       - name: Install checked Android command-line tools
         run: |
           mkdir -p qa-evidence

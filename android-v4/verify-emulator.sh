@@ -14,6 +14,12 @@ record_device_evidence() {
     echo "::notice title=Android-16 public-point display::${display//%/%25}"
   fi
   if ((status != 0)); then
+    local result
+    result="$(grep -m1 -E 'AssertionError:|INSTRUMENTATION_FAILED:|INSTRUMENTATION_RESULT: shortMsg='       qa-evidence/android-tests.log 2>/dev/null || true)"
+    if [[ -n "$result" ]]; then
+      result="${result//$'\r'/}"
+      echo "::error title=Android test failure::${result//%/%25}"
+    fi
     echo "::error title=Android 16 test interrupted::Stage ${stage} exited with code ${status}"
   fi
 }
@@ -29,6 +35,17 @@ timeout 25s adb shell dumpsys webviewupdate > qa-evidence/webview.txt || true
 # Use the emulator's normal Internet connection and only public coordinates.
 timeout 25s adb shell settings get global airplane_mode_on | tee qa-evidence/network-mode.txt || true
 
+# Both APKs were already assembled and checked on the host. Running them directly
+# avoids a second Gradle invocation competing with the Android emulator.
+stage=install-app
+timeout 120s adb install --no-streaming -r android-v4/app/build/outputs/apk/debug/app-debug.apk
+stage=install-tests
+timeout 120s adb install --no-streaming -r -t \
+  android-v4/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+
 stage=instrumentation
-timeout 9m gradle -p android-v4 --no-daemon :app:connectedDebugAndroidTest \
+timeout 7m adb shell am instrument -w -r \
+  jp.oka.surfacewind.forecastqa.test/androidx.test.runner.AndroidJUnitRunner \
   2>&1 | tee qa-evidence/android-tests.log
+grep -Eq '^OK \(3 tests\)[[:space:]]*$' qa-evidence/android-tests.log
+echo "::notice title=Android 16 instrumentation::All 3 device tests passed."
