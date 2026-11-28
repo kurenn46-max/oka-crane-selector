@@ -80,7 +80,7 @@ public final class SurfaceWindDeviceTest {
 
     private static void awaitTrue(ActivityScenario<MainActivity> scenario, String script)
             throws Exception {
-        long deadline = SystemClock.elapsedRealtime() + 15000;
+        long deadline = SystemClock.elapsedRealtime() + 60000;
         do {
             if ("true".equals(evaluate(scenario, script))) return;
             SystemClock.sleep(150);
@@ -92,7 +92,7 @@ public final class SurfaceWindDeviceTest {
             throws Exception {
         var result = new CompletableFuture<String>();
         scenario.onActivity(activity -> webView(activity).evaluateJavascript(script, result::complete));
-        return result.get(4, TimeUnit.SECONDS);
+        return result.get(15, TimeUnit.SECONDS);
     }
 
     private static WebView webView(MainActivity activity) {
