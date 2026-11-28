@@ -53,8 +53,10 @@ def prepareWindAssets = tasks.register('prepareWindAssets', PrepareWindAssets) {
     }, new File(repo, 'wind-wave-1km-v32/index.html'))
     outputDirectory.set(layout.buildDirectory.dir('generated/surfaceWind/assets'))
 }
-androidComponents.onVariants { variant ->
-    variant.sources.assets.addGeneratedSourceDirectory(prepareWindAssets) { it.outputDirectory }
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(prepareWindAssets, { task -> task.outputDirectory })
+    }
 }
 
 dependencies {
