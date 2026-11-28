@@ -1,0 +1,75 @@
+name: Night model tournament
+on:
+  pull_request:
+    paths: ['.github/workflows/night-model-tournament.yml']
+permissions: {}
+jobs:
+  compare:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['qwen2.5-coder:3b','qwen3.5:4b','qwen3.5:9b','gemma4:e4b']
+    steps:
+      - name: Compare direct and decomposed calculator development
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 360 ollama pull "$MODEL"
+          python3 - <<'PY'
+          import json,os,time,urllib.request,re,ast,operator
+          model=os.environ['MODEL']
+          ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.Div:operator.truediv}
+          expected={'add':operator.add,'sub':operator.sub,'mul':operator.mul,'div':operator.truediv}
+          def ask(prompt):
+              req=urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(dict(model=model,prompt=prompt,stream=False,options=dict(temperature=0,num_ctx=2048,num_predict=512))).encode(),headers={'Content-Type':'application/json'})
+              t=time.monotonic()
+              r=json.load(urllib.request.urlopen(req,timeout=180))
+              return r['response'],round(time.monotonic()-t,3),r.get('eval_count')
+          def score(s,names):
+              blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',s,re.S)
+              try:t=ast.parse('\n'.join(blocks) if blocks else s.strip())
+              except SyntaxError:return 0
+              passed=0
+              for n in names:
+                  fs=[f for f in t.body if isinstance(f,ast.FunctionDef) and f.name==n]
+                  if len(fs)!=1:continue
+                  f=fs[0]
+                  if len(f.body)!=1 or not isinstance(f.body[0],ast.Return):continue
+                  e=f.body[0].value
+                  if not isinstance(e,ast.BinOp) or type(e.op) not in ops or not isinstance(e.left,ast.Name) or not isinstance(e.right,ast.Name) or (e.left.id,e.right.id)!=('a','b'):continue
+                  for a in [-17,-1,0,0.25,3,127]:
+                      for b in [-4,-0.5,0,1,9]:
+                          def outcome(fn):
+                              try:return ('value',fn(a,b))
+                              except ZeroDivisionError:return ('zero',)
+                          passed+=outcome(ops[type(e.op)])==outcome(expected[n])
+              return passed
+          results=[]
+          for mode in ['direct','decomposed']:
+              for trial in range(2):
+                  groups=[list(expected)] if mode=='direct' else [[n] for n in expected]
+                  total=0;seconds=0
+                  for names in groups:
+                      prompt='Implement Python arithmetic functions '+', '.join(n+'(a,b)' for n in names)+'. Each must have exactly one return expression, no exception handling, no imports. Output code only.'
+                      s,elapsed,tokens=ask(prompt)
+                      points=score(s,names);total+=points;seconds+=elapsed
+                      print(json.dumps(dict(model=model,mode=mode,trial=trial,names=names,points=points,seconds=elapsed,tokens=tokens,response=s)),flush=True)
+                  results.append(dict(mode=mode,trial=trial,passed=total,total=120,seconds=seconds))
+          print('TOURNAMENT_RESULT '+json.dumps(dict(model=model,results=results)),flush=True)
+          open('result.json','w').write(json.dumps(dict(model=model,results=results)))
+          PY
+          ollama ps
+          free -m
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tournament-${{ strategy.job-index }}
+          path: result.json
