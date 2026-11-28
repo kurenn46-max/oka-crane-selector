@@ -3,15 +3,20 @@ import {readFileSync} from "node:fs";
 import {chromium} from "playwright";
 
 const html = readFileSync(process.argv[2], "utf8");
+const provider = readFileSync(process.argv[3], "utf8");
+const hour = 3600000;
+const start = Math.floor(Date.now() / (6*hour)) * 6 * hour;
+const times = Array.from({length:63}, (_,i) => new Date(start + i*3*hour).toISOString());
 const origin = "https://appassets.androidplatform.net";
 const pageUrl = origin + "/assets/index.html";
-const browser = await chromium.launch({headless: true});
+const browser = await chromium.launch({headless: true, executablePath: process.env.CHROMIUM_PATH});
 try {
   const page = await browser.newPage({viewport: {width: 390, height: 844}, isMobile: true, timezoneId: "Asia/Tokyo"});
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   let requests = 0;
   let pending;
+  const seenProducts = new Set();
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.href === pageUrl) {
@@ -28,37 +33,57 @@ try {
         body: day + "\n"
       });
     }
-    if (url.hostname !== "api.open-meteo.com") return route.abort();
+    if (url.href === origin + "/assets/forecast-data.js") {
+      return route.fulfill({contentType: "application/javascript", body: provider});
+    }
+    const cors = {"access-control-allow-origin": origin};
+    if (url.hostname === "upwell.pfeg.noaa.gov") {
+      return route.fulfill({json:{table:{
+        columnNames:["time","depth","latitude","longitude","Thgt","Tper"],
+        rows:times.map(time=>[time,0,35.5,135.5,1.6,6.2])
+      }},headers:cors});
+    }
+    if (url.hostname === "cyberjapandata.gsi.go.jp") return route.fulfill({status:404, headers:cors});
+    if (url.hostname !== "api.dynamical.org") return route.abort();
+    if (route.request().method() === "OPTIONS") {
+      return route.fulfill({status:204, headers:{...cors,"access-control-allow-methods":"POST","access-control-allow-headers":"content-type"}});
+    }
     requests++;
     if (pending) await pending;
-    const lats = url.searchParams.get("latitude").split(",");
-    const lons = url.searchParams.get("longitude").split(",");
-    const rows = lats.map((lat, i) => ({
-      latitude: Number(lat),
-      longitude: Number(lons[i]),
-      current: {wind_speed_10m: 4.2, wind_direction_10m: 300, wind_gusts_10m: 6.1},
-      hourly: {time: ["2026-11-28T09:00"], wind_speed_10m: [4.2],
-        wind_direction_10m: [300], wind_gusts_10m: [6.1]}
-    }));
-    return route.fulfill({
-      contentType: "application/json",
-      headers: {"access-control-allow-origin": origin},
-      body: JSON.stringify(rows.length === 1 ? rows[0] : rows)
+    const {queries} = route.request().postDataJSON();
+    assert.ok(queries.length <= 10);
+    assert.ok(new Set(queries.map(q=>JSON.stringify(q.location))).size === queries.length);
+    const results = queries.map(({dataProductId, location}) => {
+      seenProducts.add(dataProductId);
+      const ifs = dataProductId.startsWith("ecmwf-ifs");
+      const data = {
+        wind_u_10m:times.map(()=>ifs?-4.2:-4.6),
+        wind_v_10m:times.map(()=>0),
+        wind_gust_10m:times.map(()=>6.1)
+      };
+      return {
+        dataProduct:{id:dataProductId},point:{selected:location,requested:location},
+        forecasts:[{initTime:times[0],validTimes:times,
+          ...(ifs?{ensembleMembers:[{member:0,data}]}:{data})}]
+      };
     });
+    return route.fulfill({json:{results},headers:cors});
   });
   const hasStatus = text => page.waitForFunction(t =>
     document.querySelector("#status").textContent.includes(t), text);
   await page.goto(pageUrl);
   await hasStatus("✅");
   assert.equal(await page.locator("#wind").textContent(), "4.2 m/s");
+  assert.equal(await page.locator("#gust").textContent(), "6.1 m/s");
+  assert.equal(await page.locator("#wave").textContent(), "1.6 m");
   assert.ok(await page.locator("#areaApply").isDisabled());
-  console.log("PASS: new view loads the wind cards");
+  console.log("PASS: the three forecast cards show wind, gust and wave");
 
   // Move while a current-area request is in flight.
   let release;
   pending = new Promise(resolve => { release = resolve; });
-  const requested = page.waitForRequest(r => r.url().startsWith("https://api.open-meteo.com/v1/forecast"));
-  await page.locator("#refreshBtn").click();
+  const requested = page.waitForRequest(r => r.url() === "https://api.dynamical.org/v1/forecasts" && r.method() === "POST");
+  await page.reload({waitUntil:"domcontentloaded"});
   await requested;
   await page.locator("#zoomIn").click();
   await hasStatus("範囲決定を押してください");
@@ -88,6 +113,20 @@ try {
   console.log("PASS: confirming the area restores wind and forecast interactions");
 
   await page.locator("#forecastClose").click();
+  await page.locator("#compareBtn").click();
+  await page.waitForFunction(() => document.getElementById("compareSummary").textContent.includes("3モデル比較："));
+  assert.equal(seenProducts.size,3);
+  console.log("PASS: three model forecasts are compared at the same time");
+
+  await page.locator("#areaRadius").fill("3");
+  await page.locator("#areaRadius").press("Tab");
+  await page.locator("#areaApply").click();
+  await hasStatus("半径3km 9表示点");
+  await page.locator("#areaRadius").fill("20");
+  await page.locator("#areaRadius").press("Tab");
+  await page.locator("#areaApply").click();
+  await hasStatus("半径20km 49表示点");
+  console.log("PASS: location density adjusts to the confirmed radius");
   await page.locator("#areaRadius").fill("12");
   await page.locator("#areaMode").selectOption("screen");
   await hasStatus("範囲決定を押してください");
@@ -98,7 +137,8 @@ try {
   assert.ok(await page.locator("#areaRadius").isDisabled());
   await page.locator("#areaApply").click();
   await hasStatus("✅");
-  console.log("PASS: the original radius and screen-area settings survive reload");
+  await hasStatus("画面範囲");
+  console.log("PASS: radius and screen area settings survive reload and take effect");
 
   await page.locator("#query").fill("35.4833,135.3833");
   await page.locator("#searchForm button").click();
@@ -110,6 +150,20 @@ try {
   await page.locator("#tideChart").waitFor({state: "visible"});
   assert.deepEqual(errors, []);
   console.log("PASS: JMA tide table remains available from the packaged origin");
+
+  await page.locator("#tideClose").click();
+  await page.locator("#precisionBtn").click();
+  await page.waitForFunction(() => /^≈[0-9]/.test(document.getElementById("wind").textContent), null, {timeout:45000});
+  await page.locator("#learnBtn").click();
+  await page.locator("#learnSpeed").fill("3.2");
+  await page.locator("#learnSave").click();
+  await page.waitForFunction(() => {
+    const data=JSON.parse(localStorage.getItem("oka_surface_learning_v38") || "null");
+    const last=data?.observations?.at(-1);
+    return last && Object.keys(last.models || {}).length===3;
+  }, null, {timeout:45000});
+  assert.deepEqual(errors, []);
+  console.log("PASS: precision surface wind and three-model observation learning work");
 } finally {
   await browser.close();
 }

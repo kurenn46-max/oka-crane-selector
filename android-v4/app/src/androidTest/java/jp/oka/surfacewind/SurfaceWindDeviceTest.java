@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.os.SystemClock;
+import android.util.Log;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
@@ -63,14 +64,24 @@ public final class SurfaceWindDeviceTest {
     }
 
     @Test
-    public void blocksCommercialUseOfBothFreeForecastHosts() throws Exception {
+    public void showsLiveWindGustAndWaveAtPublicCoastalPoint() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             awaitPage(scenario);
-            awaitTrue(scenario, "document.querySelector('#error').textContent.includes('業務利用')");
-            evaluate(scenario, "Promise.all(['api', 'marine-api'].map(host => "
-                    + "fetch('https://' + host + '.open-meteo.com/').then(response => response.status)"
-                    + ")).then(status => document.body.dataset.providerStatus = status.join(','))");
-            awaitTrue(scenario, "document.body.dataset.providerStatus === '451,451'");
+            evaluate(scenario, "document.querySelector('#query').value='36,135.5'; "
+                    + "document.querySelector('#searchForm').requestSubmit()");
+            awaitTrue(scenario, "!document.querySelector('#areaApply').disabled");
+            evaluate(scenario, "document.querySelector('#areaApply').click()");
+            awaitTrue(scenario, "document.querySelector('#status').textContent.includes('✅ ECMWF IFS /')");
+            String display = "['status','wind','gust','wave','period'].map(id => "
+                    + "document.getElementById(id).textContent).join(' | ')";
+            try {
+                awaitTrue(scenario, "['wind','gust'].every(id=>/^\\d+(\\.\\d+)? m\\/s$/.test("
+                        + "document.getElementById(id).textContent)) && "
+                        + "/^\\d+(\\.\\d+)? m$/.test(document.getElementById('wave').textContent)");
+            } finally {
+                Log.i("SurfaceWindLive", "Public test point 36,135.5: " + evaluate(scenario, display)
+                        + " | " + evaluate(scenario, "document.getElementById('error').textContent"));
+            }
         }
     }
 
@@ -80,7 +91,7 @@ public final class SurfaceWindDeviceTest {
 
     private static void awaitTrue(ActivityScenario<MainActivity> scenario, String script)
             throws Exception {
-        long deadline = SystemClock.elapsedRealtime() + 60000;
+        long deadline = SystemClock.elapsedRealtime() + 120000;
         do {
             if ("true".equals(evaluate(scenario, script))) return;
             SystemClock.sleep(150);

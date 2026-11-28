@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: https://tile.openstreetmap.org; connect-src 'self' https://api.open-meteo.com https://marine-api.open-meteo.com https://msearch.gsi.go.jp https://cyberjapandata.gsi.go.jp https://www.data.jma.go.jp; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: https://tile.openstreetmap.org; connect-src 'self' https://api.dynamical.org https://upwell.pfeg.noaa.gov https://msearch.gsi.go.jp https://cyberjapandata.gsi.go.jp https://www.data.jma.go.jp; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -219,15 +219,15 @@ body.mapFocus #areaStatus{display:none}
 <div class="modelRow">
 <label for="modelSelect">風モデル</label>
 <select id="modelSelect">
-  <option value="best_match">Best Match（自動）</option>
-  <option value="dense_1km">1km間隔（MSM補間）</option>
+  <option value="ifs">ECMWF IFS（風・突風）</option>
+  <option value="dense_1km">高密度（格子内は同値）</option>
   <option value="local_terrain">精密地表風（約2m）</option>
-  <option value="jma_msm">JMA MSM（約5km）</option>
-  <option value="ecmwf_ifs">ECMWF IFS（約9km）</option>
+  <option value="gfs">NOAA GFS</option>
+  <option value="aifs">ECMWF AIFS</option>
 </select>
 <button type="button" id="compareBtn">3モデル比較 OFF</button>
 </div>
-<div id="modelNote" class="modelNote">Open-Meteo Best Match</div>
+<div id="modelNote" class="modelNote">ECMWF IFS 0.25° 制御予報</div>
 <div id="compareSummary" class="compareLegend"></div>
 <div id="error"></div>
 </section>
@@ -255,18 +255,20 @@ body.mapFocus #areaStatus{display:none}
 <div class="card"><div class="label" id="gustLabel">最大瞬間</div><div class="value" id="gust">-- m/s</div><div class="label" id="gustSub">10m高度</div></div>
 <div class="card"><div class="label">沖波目安</div><div class="value" id="wave">-- m</div><div class="label" id="period">周期 -- s</div></div>
 </div>
-<div class="note">精度目安％は「的中率」ではなく、予報先の長さ・利用できるモデル・モデル同士の一致度・地形計算信頼度・現地学習量を合成した目安です。JMA MSMが終了した先はBest Match＋ECMWFへ自動継続し、最大7日先まで約2m地表風を表示します。</div>
+<div class="note">精度目安％は「的中率」ではなく、予報先の長さ・利用できるモデル・モデル同士の一致度・地形計算信頼度・現地学習量を合成した目安です。予報格子は約25kmです。約2m地表風は地形・実測学習で補正した推定値です。</div>
 <details class="note" id="providerInfo">
   <summary>データ提供元・現在地の取り扱い</summary>
   <div class="providerCopy">
-    <p>画面の風・海況は <a href="https://open-meteo.com/">Open-Meteo</a> のデータ形式に対応しています
+    <p>風は NOAA GFS・ECMWF IFS 制御予報・ECMWF AIFS を
+      <a href="https://dynamical.org/api/">dynamical.org</a> 経由で取得します
       （<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。
+      波高・ピーク周期は <a href="https://upwell.pfeg.noaa.gov/erddap/griddap/ww3_global.html">PacIOOS WAVEWATCH III / NOAA CoastWatch</a> の沖合格子の値です。
       精密地表風は気象データと
       <a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院の地理院タイル</a>を本アプリで加工した推定です。
       舞鶴と敦賀の潮位表は <a href="https://www.data.jma.go.jp/kaiyou/data/db/tide/suisan/">気象庁</a>。
       地図は OpenStreetMap contributors。</p>
     <p>現在地はボタンを押してAndroidで許可したときだけ取得します。地図の表示範囲は地図提供元に、
-      検索語は国土地理院の地名検索先に送られます。検索には個人の住所を入力せず、地名や座標を使ってください。
+      予報では丸めた格子座標を各提供元へ、検索語は国土地理院へ送ります。検索には個人の住所を入力せず、地名や座標を使ってください。
       地点と実測学習データは端末内に保存され、Androidのアプリのストレージ消去で削除できます。</p>
     <p>予報は参考情報です。作業の可否や安全の判断には使わず、現地の観測と公的な警報を確認してください。</p>
   </div>
@@ -375,7 +377,7 @@ body.mapFocus #areaStatus{display:none}
       </div>
       <div id="seaTempTrend" class="seaTempTrend">取得中</div>
     </div>
-    <div id="seaTempMeta" class="seaTempMeta">Open-Meteo海洋モデルの海面水温を表示</div>
+    <div id="seaTempMeta" class="seaTempMeta">海面水温は提供なし</div>
   </div>
 
   <div id="tideScore" class="tideScore tideSwipeZone">
@@ -407,12 +409,13 @@ body.mapFocus #areaStatus{display:none}
   </div>
   <div id="tideEvents" class="tideEvents tideSwipeZone"></div>
   <div class="tideNote">
-    日付カードのタップ、または潮見表を左右にスワイプすると日付を切り替えられます。潮位はOpen-Meteo海洋モデルの推定値です。
+    日付カードのタップ、または潮見表を左右にスワイプすると日付を切り替えられます。
     上げ3分・下げ7分は経験則の目安で、釣果を保証するものではありません。潮名も月齢からの目安です。
-    舞鶴・敦賀の気象庁潮位表地点が約45km以内なら、気象庁の公式天文潮位予測を優先します。取得できない地域はOpen-Meteo海洋モデルへ自動フォールバック。海水温は常に約8km格子の広域推定です。
+    舞鶴・敦賀のうち約45km以内の近い気象庁地点の天文潮位を表示します。
   </div>
 </section>
 
+<script src="forecast-data.js"></script>
 <script>
 (function(){
 "use strict";
@@ -522,7 +525,7 @@ function surfaceForecastAt(i){
   return surfaceForecastValues[i]||null;
 }
 const SURFACE_LEARN_KEY="oka_surface_learning_v38";
-const PRECISION_MODEL_KEYS=["jma_msm","best_match","ecmwf_ifs"];
+const PRECISION_MODEL_KEYS=["gfs","ifs","aifs"];
 let surfaceLearningCache=null;
 
 function wrapWindDir(d){return((d%360)+360)%360}
@@ -593,7 +596,7 @@ function applyLearnedSpeed(speed,c){
   return Math.max(0,speed*c.factor);
 }
 function precisionModelWeights(p,dir){
-  const prior={jma_msm:1,best_match:0,ecmwf_ifs:0};
+  const prior={gfs:.35,ifs:.45,aifs:.20};
   const m=learningMatches(p,dir).filter(o=>o.models&&typeof o.models==="object");
   if(!m.length)return{...prior,_n:0,_weight:0};
   const scores={};
@@ -642,37 +645,15 @@ function normalizeModelWeights(weights,available){
   available.forEach(key=>out[key]/=sum);
   return out;
 }
-async function fetchPrecisionModel(ps,key,mode,iso=null,hours=96){
-  const m=MODEL_INFO[key]||MODEL_INFO.jma_msm;
-  const u=new URL("https://api.open-meteo.com/v1/forecast");
-  u.searchParams.set("latitude",ps.map(p=>p.lat.toFixed(5)).join(","));
-  u.searchParams.set("longitude",ps.map(p=>p.lng.toFixed(5)).join(","));
-  if(mode==="current"){
-    u.searchParams.set("current","wind_speed_10m,wind_direction_10m");
-    u.searchParams.set("hourly","wind_speed_10m,wind_direction_10m");
-    u.searchParams.set("forecast_hours","1");
-  }else{
-    u.searchParams.set("hourly","wind_speed_10m,wind_direction_10m");
-    if(mode==="time"){
-      u.searchParams.set("start_hour",iso);
-      u.searchParams.set("end_hour",iso);
-    }else{
-      u.searchParams.set("forecast_hours",String(hours));
-    }
-  }
-  u.searchParams.set("models",m.param);
-  u.searchParams.set("wind_speed_unit","ms");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u,{},14000);
-  if(!r.ok)throw new Error(m.label+" "+r.status);
-  const d=await r.json();
-  return Array.isArray(d)?d:[d];
+async function fetchPrecisionModel(ps,key,mode,iso=null,hours=168){
+  const slot = new Date(Math.floor(Date.now()/21600000)*21600000).toISOString();
+  return OkaForecast.wind(ps,key,mode==="forecast"?"forecast":"exact",iso||slot,hours);
 }
 async function precisionModelSets(ps,mode,iso=null,hours=96){
   const settled=await Promise.all(PRECISION_MODEL_KEYS.map(async key=>{
     try{return{key,rows:await fetchPrecisionModel(ps,key,mode,iso,hours)}}catch(_){return null}
   }));
-  const sets=settled.filter(Boolean);
+  const sets=settled.filter(set=>set?.rows.some(row=>row.hourly.time.length));
   if(!sets.length)throw new Error("精密風モデルを取得できません");
   return sets;
 }
@@ -723,31 +704,15 @@ function precisionAgreementScore(values){
   return clamp(1-(sp*.55+dp*.45),.35,1);
 }
 function precisionSourceScore(keys){
-  const s=new Set(keys||[]);
-  if(s.has("jma_msm"))return s.size>=2?.96:.90;
-  if(s.has("best_match")&&s.has("ecmwf_ifs"))return .72;
-  if(s.size===1)return .55;
-  return .40;
+  return [.4,.55,.72,.85][new Set(keys||[]).size] || .4;
 }
 function precisionSourceLabel(keys){
-  const s=new Set(keys||[]);
-  if(s.has("jma_msm"))return "JMA基準";
-  if(s.has("best_match")&&s.has("ecmwf_ifs"))return "ECMWF＋Best";
-  if(s.has("ecmwf_ifs"))return "ECMWF";
-  if(s.has("best_match"))return "Best Match";
-  return "モデル不明";
+  const labels={ifs:"IFS",gfs:"GFS",aifs:"AIFS"};
+  return [...new Set(keys||[])].map(key=>labels[key]).filter(Boolean).join("＋") || "モデル不明";
 }
 function precisionWeightsForValues(p,dir,values){
-  const valid=precisionValidValues(values);
-  const available=valid.map(x=>x.key);
-  if(!available.length)return{};
-  const learned=precisionModelWeights(p,Number.isFinite(dir)?dir:0);
-  if(!available.includes("jma_msm")&&!(learned&&learned._weight>0)){
-    const eq=1/available.length,out={};
-    available.forEach(k=>out[k]=eq);
-    return out;
-  }
-  return normalizeModelWeights(learned,available);
+  const available=precisionValidValues(values).map(x=>x.key);
+  return normalizeModelWeights(precisionModelWeights(p,Number.isFinite(dir)?dir:0),available);
 }
 function precisionMeta(values,weights,leadHours,p,dir){
   const valid=precisionValidValues(values);
@@ -772,10 +737,9 @@ function surfaceForecastAccuracy(terrainConfidence,meta={},learningN=0){
   const learning=clamp(.50+Math.min(n,8)*.05,.50,.90);
   return clamp(Math.round(100*(terrain*.40+lead*.30+source*.15+agreement*.10+learning*.05)),35,92);
 }
-function modelValueAtIso(row,iso,index=0){
+function modelValueAtIso(row,iso){
   const h=row&&row.hourly||{},times=h.time||[];
-  let i=iso?times.indexOf(iso):-1;
-  if(i<0)i=index;
+  const i=times.indexOf(iso);
   return{
     speed:h.wind_speed_10m&&h.wind_speed_10m[i],
     dir:h.wind_direction_10m&&h.wind_direction_10m[i],
@@ -786,7 +750,7 @@ function blendPrecisionRows(sets,ps,preferCurrent){
   return ps.map((p,i)=>{
     const values=sets.map(x=>({key:x.key,...modelValueAtRow(x.rows[i]||{},preferCurrent,0)}));
     const valid=precisionValidValues(values);
-    const jma=valid.find(x=>x.key==="jma_msm"),base=jma||valid[0]||{dir:0};
+    const base=valid.find(x=>x.key==="ifs")||valid[0]||{dir:0};
     const weights=precisionWeightsForValues(p,base.dir,valid);
     const b=blendWindValues(valid,weights);
     const time=(valid.find(x=>x.time)||values.find(x=>x.time)||{}).time||null;
@@ -806,9 +770,9 @@ function blendPrecisionForecastRows(sets,ps){
     const speeds=[],dirs=[],metas=[];
     for(let i=0;i<times.length;i++){
       const iso=times[i];
-      const values=sets.map(x=>({key:x.key,...modelValueAtIso(x.rows[pi]||{},iso,i)}));
+      const values=sets.map(x=>({key:x.key,...modelValueAtIso(x.rows[pi]||{},iso)}));
       const valid=precisionValidValues(values);
-      const jma=valid.find(x=>x.key==="jma_msm"),base=jma||valid[0]||{dir:0};
+      const base=valid.find(x=>x.key==="ifs")||valid[0]||{dir:0};
       const weights=precisionWeightsForValues(p,base.dir,valid);
       const b=blendWindValues(valid,weights);
       speeds.push(b.speed);dirs.push(b.dir);
@@ -928,7 +892,7 @@ function scheduleForecastViewportCapture(){
 }
 function forecastLayerTitle(){
   if(modelInfo().localTerrain)return "精密地表風予報（約2m）";
-  if(modelInfo().dense1km)return "1km間隔風予報（MSM補間）";
+  if(modelInfo().dense1km)return "高密度風予報（格子内は同値）";
   return modelInfo().label+" 風予報";
 }
 function updateForecastTitle(){
@@ -937,7 +901,6 @@ function updateForecastTitle(){
 }
 let tideLoading=false;
 let tideClockTimer=null;
-let tideCache=new Map();
 let jmaTideCache=new Map();
 let tideSelectedDateKey=null;
 let tideData=null;
@@ -958,13 +921,13 @@ const JMA_TIDE_STATIONS=[
 ];
 const JMA_TIDE_MAX_KM=45;
 const MODEL_INFO={
-  best_match:{label:"Best Match（自動）",param:"best_match",maxHours:168,gust:true,note:"Open-Meteoが地点ごとに最適モデルを自動選択"},
-  dense_1km:{label:"1km間隔（MSM補間）",param:"jma_msm",maxHours:96,gust:false,dense1km:true,note:"1km間隔49地点表示。元データはJMA MSM約5kmの地点補間です"},
-  local_terrain:{label:"精密地表風（約2m）",param:"jma_msm",maxHours:168,gust:false,localTerrain:true,note:"JMAを優先し、JMA終了後はBest Match＋ECMWFで7日先まで継続。精度目安％を表示"},
-  jma_msm:{label:"JMA MSM",param:"jma_msm",maxHours:96,gust:false,note:"気象庁 MSM・約5km・約4日先まで"},
-  ecmwf_ifs:{label:"ECMWF IFS",param:"ecmwf_ifs",maxHours:168,gust:true,note:"ECMWF IFS・約9km・7日表示"}
+  ifs:{label:"ECMWF IFS",source:"ifs",maxHours:168,gust:true,note:"ECMWF IFS 制御予報・0.25°・10m風と突風"},
+  dense_1km:{label:"高密度表示",source:"ifs",maxHours:168,gust:true,dense1km:true,note:"指定範囲に表示点を追加。同じ予報格子内は同値です"},
+  local_terrain:{label:"精密地表風（約2m）",source:"ifs",maxHours:168,gust:false,localTerrain:true,note:"IFS・GFS・AIFSの風に地形と実測学習を反映"},
+  gfs:{label:"NOAA GFS",source:"gfs",maxHours:168,gust:false,note:"NOAA GFS・0.25°・10m風"},
+  aifs:{label:"ECMWF AIFS",source:"aifs",maxHours:168,gust:false,note:"ECMWF AIFS・0.25°・10m風"}
 };
-let activeModel="best_match";
+let activeModel="ifs";
 let compareMode=false;
 
 function invalidateLiveRequests(){
@@ -977,11 +940,7 @@ async function fetchWithTimeout(url,options={},timeoutMs=12000){
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),timeoutMs);
   try{
-    const response=await fetch(url,{...options,signal:ctrl.signal});
-    if(response.headers.get("X-OKA-Weather-Provider")==="blocked"){
-      throw new Error("業務利用に対応した風・海況データの提供元を確認中です。");
-    }
-    return response;
+    return await fetch(url,{...options,signal:ctrl.signal});
   }catch(e){
     if(e&&e.name==="AbortError")throw new Error("通信タイムアウト");
     throw e;
@@ -1390,25 +1349,6 @@ function advanceTideChance(){
     shiftTideDay(1);
   }
 }
-async function fetchTide(){
-  const key=center.lat.toFixed(2)+","+center.lng.toFixed(2);
-  const cached=tideCache.get(key);
-  if(cached&&Date.now()-cached.ts<10*60*1000)return cached.data;
-
-  const u=new URL("https://marine-api.open-meteo.com/v1/marine");
-  u.searchParams.set("latitude",center.lat.toFixed(5));
-  u.searchParams.set("longitude",center.lng.toFixed(5));
-  u.searchParams.set("hourly","sea_level_height_msl,sea_surface_temperature");
-  u.searchParams.set("past_hours","30");
-  u.searchParams.set("forecast_hours","192");
-  u.searchParams.set("cell_selection","sea");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("潮API "+r.status);
-  const data=await r.json();
-  tideCache.set(key,{ts:Date.now(),data});
-  return data;
-}
 function nearestJmaTideStation(){
   let best=null;
   JMA_TIDE_STATIONS.forEach(st=>{
@@ -1505,28 +1445,6 @@ async function fetchJmaTideForCenter(){
     _jmaEvents:events,
     _jmaStation:station,
     _source:"jma"
-  };
-}
-function combineTideSources(marine,jma){
-  if(!jma){
-    if(marine)marine._source="openmeteo";
-    return marine;
-  }
-  const mh=marine&&marine.hourly?marine.hourly:{};
-  return{
-    ...(marine||{}),
-    hourly:{
-      ...mh,
-      time:jma.hourly.time,
-      sea_level_height_msl:jma.hourly.sea_level_height_msl
-    },
-    _source:"jma",
-    _jmaEvents:jma._jmaEvents,
-    _jmaStation:jma._jmaStation,
-    _seaTempTime:mh.time||[],
-    _seaTempValues:mh.sea_surface_temperature||[],
-    _marineLatitude:marine?Number(marine.latitude):null,
-    _marineLongitude:marine?Number(marine.longitude):null
   };
 }
 function selectedDayDate(){
@@ -1841,19 +1759,14 @@ async function loadTidePanel(){
   renderTideWeek();
   $("tidePlace").textContent=placeName+"　1週間";
   $("tideLoading").style.display="block";
-  $("tideLoading").textContent="潮・海水温データ取得中…";
+  $("tideLoading").textContent="気象庁の潮位表を取得中…";
   $("tideChart").style.display="none";
   $("tideEvents").replaceChildren();
   openTidePanel();
   try{
-    const [marineResult,jmaResult]=await Promise.allSettled([
-      fetchTide(),
-      fetchJmaTideForCenter()
-    ]);
+    const jma=await fetchJmaTideForCenter();
     if(req!==tideRequestSeq)return;
-    const marine=marineResult.status==="fulfilled"?marineResult.value:null;
-    const jma=jmaResult.status==="fulfilled"?jmaResult.value:null;
-    tideData=combineTideSources(marine,jma);
+    tideData=jma;
 
     if(!tideData)throw new Error("潮位データなし");
     const h=tideData.hourly||{};
@@ -1862,10 +1775,6 @@ async function loadTidePanel(){
     if(tideData._source==="jma"&&tideData._jmaStation){
       const st=tideData._jmaStation;
       $("tidePlace").textContent=placeName+"　気象庁 "+st.name+"（約"+st.dist.toFixed(0)+"km）を優先";
-    }else if(marine){
-      const model={lat:Number(marine.latitude),lng:Number(marine.longitude)};
-      const dist=Number.isFinite(model.lat)?hav(center,model):NaN;
-      $("tidePlace").textContent=placeName+"　"+(Number.isFinite(dist)?"最寄海域 "+dist.toFixed(0)+"km":"1週間");
     }
 
     updateTideWeekSelection(false);
@@ -1913,13 +1822,7 @@ function invalidateForecast(keepSelectedTime=false){
   forecastRows=[];forecastWave=null;forecastIndex=null;surfaceForecastValues=[];
   if(!keepSelectedTime)selectedForecastTime=null;
 }
-function modelInfo(){return MODEL_INFO[activeModel]||MODEL_INFO.best_match}
-function windVars(){
-  return modelInfo().gust
-    ? "wind_speed_10m,wind_direction_10m,wind_gusts_10m"
-    : "wind_speed_10m,wind_direction_10m";
-}
-
+function modelInfo(){return MODEL_INFO[activeModel]||MODEL_INFO.ifs}
 function updateLearningBadge(){
   const n=surfaceLearningNearbyCount(center);
   $("learnBtn").textContent=n>0?"🧪実測学習 "+n:"🧪実測学習";
@@ -1953,7 +1856,7 @@ async function submitLearning(e){
     return;
   }
   $("learnSave").disabled=true;
-  $("learnMsg").textContent="現在の3モデルと照合して学習中…";
+  $("learnMsg").textContent="取得できた同時刻のモデルと照合して学習中…";
   try{
     await recordSurfaceObservation(speed,Number.isFinite(dir)?dir:null);
     $("learnSpeed").value="";
@@ -2006,7 +1909,7 @@ function activatePrecisionSurface(){
 }
 function updateModelUI(){
   const m=modelInfo();
-  const tail=m.localTerrain?"｜時間カードはMSM基準、時刻を選ぶと100m地形補正を再計算":"｜中心現在値はCurrent優先・地図矢印は時間値";
+  const tail=m.localTerrain?"｜時刻を選ぶと地形補正を再計算":"｜表示は実測値ではなく予報値です";
   $("modelNote").textContent=m.note+tail;
   const limited=m.maxHours<=96,rangeBtns=document.querySelectorAll(".forecastBtns button");
   rangeBtns.forEach(btn=>{
@@ -2040,7 +1943,7 @@ function updateCompareButton(){
   $("compareBtn").classList.toggle("active",!locked&&compareMode);
   $("compareBtn").textContent=locked?"3モデル比較 —":(compareMode?"3モデル比較 ON":"3モデル比較 OFF");
   if(modelInfo().localTerrain)$("compareSummary").textContent="局地1kmはDEM地形補正を優先するため3モデル比較を停止";
-  else if(modelInfo().dense1km)$("compareSummary").textContent="1km間隔時は通信量を抑えるため3モデル比較を停止";
+  else if(modelInfo().dense1km)$("compareSummary").textContent="高密度表示時は通信量を抑えるため3モデル比較を停止";
   else if(!compareMode)$("compareSummary").textContent="";
 }
 
@@ -2347,38 +2250,29 @@ async function buildLocalSurfaceSamples(rows,anchors,preferCurrent){
 function localRenderStride(){return zoom>=16?1:zoom===15?2:zoom===14?3:4;}
 function rangeLabel(){
   if(modelInfo().localTerrain)return"精密地表風";
-  if(modelInfo().dense1km)return"1km間隔";
-  return areaMode==="screen"?"画面範囲":"半径"+areaRadius+"km";
-}
 
-function dense1kmPoints(){
-  // 中心を先頭に置き、東西南北へ約1km間隔で7x7=49地点。
-  // 緯度経度差をその地点の緯度で換算するため、日本沿岸では概ね1km間隔になる。
-  const arr=[{lat:center.lat,lng:center.lng,isCenter:true}];
-  const latStep=1/111.32;
-  const cos=Math.max(.2,Math.cos(center.lat*Math.PI/180));
-  const lngStep=1/(111.32*cos);
-  for(let iy=-3;iy<=3;iy++){
-    for(let ix=-3;ix<=3;ix++){
-      if(ix===0&&iy===0)continue;
-      arr.push({lat:center.lat+iy*latStep,lng:center.lng+ix*lngStep});
-    }
-  }
-  return arr;
+  return areaMode==="screen"?"画面範囲":"半径"+areaRadius+"km";
 }
 
 function samplePoints(){
   const wrap=$("mapWrap"),w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);
-  const cp=project(center.lat,center.lng,zoom),arr=[{...center,isCenter:true}];
+  const cp=project(center.lat,center.lng,zoom),points=[{...center,isCenter:true}];
+  const dense=modelInfo().dense1km?1:0;
   if(areaMode==="circle"){
-    const rings=areaRadius<=3?1:areaRadius<=12?2:3;
-    for(let r=1;r<=rings;r++)for(let i=0;i<8*r;i++)arr.push(dest(center.lat,center.lng,areaRadius*r/rings,360*i/(8*r)));
+    const rings=Math.min(3,(areaRadius<=3?1:areaRadius<=12?2:3)+dense);
+    for(let r=1;r<=rings;r++){
+      const count=8*r;
+      for(let i=0;i<count;i++)points.push(dest(center.lat,center.lng,areaRadius*r/rings,360*i/count));
+    }
   }else{
     const km=Math.max(w,h)*metersPerPixel(center.lat,zoom)/1000;
-    const n=km<=6?3:km<=30?5:7;
-    for(let y=0;y<n;y++)for(let x=0;x<n;x++){if(x===Math.floor(n/2)&&y===Math.floor(n/2))continue;arr.push(unproject(cp.x+(x/(n-1)-.5)*w*.9,cp.y+(y/(n-1)-.5)*h*.9,zoom));}
+    const n=km>100?3:Math.min(7,(km<=6?3:5)+2*dense);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      if(x===(n-1)/2&&y===(n-1)/2)continue;
+      points.push(unproject(cp.x+(x/(n-1)-.5)*w*.9,cp.y+(y/(n-1)-.5)*h*.9,zoom));
+    }
   }
-  return arr;
+  return points;
 }
 
 function scheduleMapRender(){
@@ -2473,42 +2367,16 @@ async function geocode(q){
   throw new Error("地点が見つかりません。地名だけでも試せます");
 }
 
-async function getWind(ps){
-  const u=new URL("https://api.open-meteo.com/v1/forecast");
-  u.searchParams.set("latitude",ps.map(p=>p.lat.toFixed(5)).join(","));
-  u.searchParams.set("longitude",ps.map(p=>p.lng.toFixed(5)).join(","));
-  u.searchParams.set("current",windVars());
-  u.searchParams.set("hourly",windVars());
-  u.searchParams.set("forecast_hours","1");
-  u.searchParams.set("models",modelInfo().param);
-  u.searchParams.set("wind_speed_unit","ms");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("風API "+r.status);
-  const d=await r.json();
-  return Array.isArray(d)?d:[d];
+function getWind(ps){
+  return OkaForecast.wind(ps,modelInfo().source);
 }
-async function getWindForModel(ps,modelKey){
-  const m=MODEL_INFO[modelKey]||MODEL_INFO.best_match;
-  const u=new URL("https://api.open-meteo.com/v1/forecast");
-  u.searchParams.set("latitude",ps.map(p=>p.lat.toFixed(5)).join(","));
-  u.searchParams.set("longitude",ps.map(p=>p.lng.toFixed(5)).join(","));
-  u.searchParams.set("hourly","wind_speed_10m,wind_direction_10m");
-  u.searchParams.set("forecast_hours","1");
-  u.searchParams.set("models",m.param);
-  u.searchParams.set("wind_speed_unit","ms");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error(m.label+" 比較 "+r.status);
-  const d=await r.json();
-  return Array.isArray(d)?d:[d];
-}
-async function getThreeModelComparison(ps,activeRowsPromise=null){
-  const keys=["best_match","jma_msm","ecmwf_ifs"];
-  const rows=await Promise.all(keys.map(k=>
-    activeRowsPromise&&k===activeModel ? activeRowsPromise : getWindForModel(ps,k)
-  ));
-  return keys.map((key,idx)=>({key,rows:rows[idx]}));
+async function getThreeModelComparison(ps){
+  const slot=new Date(Math.floor(Date.now()/21600000)*21600000).toISOString();
+  const results=await Promise.allSettled(PRECISION_MODEL_KEYS.map(async key=>({
+    key,rows:await OkaForecast.wind(ps,key,"exact",slot)
+  })));
+  const sets=results.filter(r=>r.status==="fulfilled"&&r.value.rows[0]?.hourly.time.length).map(r=>r.value);
+  return sets.length>=2?sets:null;
 }
 function attachComparison(samples,comparison){
   if(!comparison)return{ok:0,warn:0,bad:0};
@@ -2532,84 +2400,26 @@ function attachComparison(samples,comparison){
   return{ok,warn,bad};
 }
 
-async function getWave(){
-  const u=new URL("https://marine-api.open-meteo.com/v1/marine");
-  u.searchParams.set("latitude",center.lat.toFixed(5));
-  u.searchParams.set("longitude",center.lng.toFixed(5));
-  u.searchParams.set("current","wave_height,wave_period");
-  u.searchParams.set("cell_selection","sea");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("波API "+r.status);
-  return r.json();
-}
-
-
-async function getWindForecast(ps){
-  const u=new URL("https://api.open-meteo.com/v1/forecast");
-  u.searchParams.set("latitude",ps.map(p=>p.lat.toFixed(5)).join(","));
-  u.searchParams.set("longitude",ps.map(p=>p.lng.toFixed(5)).join(","));
-  u.searchParams.set("hourly",windVars());
-  u.searchParams.set("forecast_hours",String(modelInfo().maxHours));
-  u.searchParams.set("models",modelInfo().param);
-  u.searchParams.set("wind_speed_unit","ms");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("風予報 "+r.status);
-  const d=await r.json();
-  return Array.isArray(d)?d:[d];
-}
-async function getWaveForecast(){
-  const u=new URL("https://marine-api.open-meteo.com/v1/marine");
-  u.searchParams.set("latitude",center.lat.toFixed(5));
-  u.searchParams.set("longitude",center.lng.toFixed(5));
-  u.searchParams.set("hourly","wave_height,wave_period");
-  u.searchParams.set("forecast_hours","168");
-  u.searchParams.set("cell_selection","sea");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("波予報 "+r.status);
-  return r.json();
-}
+function getWave(){return OkaForecast.wave({...center});}
+function getWaveForecast(){return OkaForecast.wave({...center},"forecast");}
+function getWaveAtTime(iso){return OkaForecast.wave({...center},"time",iso);}
+function getWindForecast(ps){return OkaForecast.wind(ps,modelInfo().source,"forecast",Date.now(),168);}
 async function getWindAtTime(ps,iso){
-  const u=new URL("https://api.open-meteo.com/v1/forecast");
-  u.searchParams.set("latitude",ps.map(p=>p.lat.toFixed(5)).join(","));
-  u.searchParams.set("longitude",ps.map(p=>p.lng.toFixed(5)).join(","));
-  u.searchParams.set("hourly",windVars());
-  u.searchParams.set("start_hour",iso);
-  u.searchParams.set("end_hour",iso);
-  u.searchParams.set("models",modelInfo().param);
-  u.searchParams.set("wind_speed_unit","ms");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("風予報 "+r.status);
-  const d=await r.json();
-  return Array.isArray(d)?d:[d];
-}
-async function getWaveAtTime(iso){
-  const u=new URL("https://marine-api.open-meteo.com/v1/marine");
-  u.searchParams.set("latitude",center.lat.toFixed(5));
-  u.searchParams.set("longitude",center.lng.toFixed(5));
-  u.searchParams.set("hourly","wave_height,wave_period");
-  u.searchParams.set("start_hour",iso);
-  u.searchParams.set("end_hour",iso);
-  u.searchParams.set("cell_selection","sea");
-  u.searchParams.set("timezone","auto");
-  const r=await fetchWithTimeout(u);
-  if(!r.ok)throw new Error("波予報 "+r.status);
-  return r.json();
+  const rows=await OkaForecast.wind(ps,modelInfo().source,"exact",iso);
+  if(!rows[0]?.hourly.time.length)throw new Error("このモデルには選択時刻の予報がありません。予報一覧で時刻を選び直してください。");
+  return rows;
 }
 function waveForecastAt(i){
   if(!forecastWave||!forecastWave.hourly||!forecastRows.length)return null;
   const wh=forecastWave.hourly;
   const windTime=forecastRows[0].hourly&&forecastRows[0].hourly.time&&forecastRows[0].hourly.time[i];
   const waveTimes=wh.time||[];
-  let wi=windTime?waveTimes.indexOf(windTime):-1;
-  if(wi<0)wi=i;
+  const wi=OkaForecast.nearestTime(waveTimes,windTime,2 * 3600000);
+  if(wi<0)return null;
 
   const model={lat:Number(forecastWave.latitude),lng:Number(forecastWave.longitude)};
   const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity;
-  if(seaDistance>20)return null;
+  if(seaDistance>OkaForecast.MAX_WAVE_DISTANCE)return null;
   return{
     h:wh.wave_height&&wh.wave_height[wi],
     period:wh.wave_period&&wh.wave_period[wi],
@@ -2642,7 +2452,7 @@ function applyForecastHour(i,scrollCard){
   const w=waveForecastAt(i);
   $("wave").textContent=w&&Number.isFinite(w.h)?w.h.toFixed(1)+" m":"海域外";
   $("period").textContent=w&&Number.isFinite(w.period)
-    ?("周期 "+w.period.toFixed(1)+" s / "+marineTrustLabel(w.seaDistance)+" "+w.seaDistance.toFixed(0)+"km")
+    ?("ピーク周期 "+w.period.toFixed(1)+" s / "+marineTrustLabel(w.seaDistance)+" "+w.seaDistance.toFixed(0)+"km")
     :"周期 -- s";
 
   windSamples=[];
@@ -2650,7 +2460,7 @@ function applyForecastHour(i,scrollCard){
   document.querySelectorAll(".hourCard").forEach(el=>el.classList.toggle("active",Number(el.dataset.index)===i));
   setStatus(modelInfo().localTerrain
     ?("予報："+forecastTimeLabel(selectedIso,i)+"　約2m地表風を精密計算中…")
-    :("予報："+forecastTimeLabel(selectedIso,i)+"　"+(modelInfo().dense1km?"1km間隔49地点":"5km分布")+"を取得中…"));
+    :("予報："+forecastTimeLabel(selectedIso,i)+"　"+rangeLabel()+"を取得中…"));
   refreshSelectedForecast();
 
   if(scrollCard){
@@ -2663,7 +2473,8 @@ function renderForecastList(){
   list.replaceChildren();
   if(!forecastRows.length)return;
   const h=forecastRows[0].hourly||{};
-  const total=Math.min(forecastRange,(h.time&&h.time.length)||0);
+  const limit=Date.now()+forecastRange*3600000;
+  const total=(h.time||[]).filter(time=>Date.parse(time)<=limit).length;
   const surfaceMode=!!modelInfo().localTerrain;
   for(let i=0;i<total;i++){
     const sf=surfaceForecastAt(i);
@@ -2756,11 +2567,11 @@ async function refreshLocalSelected(req){
 
   if(wave&&wave.hourly){
     const model={lat:Number(wave.latitude),lng:Number(wave.longitude)};
-    const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity,near=seaDistance<=20;
+    const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity,near=seaDistance<=OkaForecast.MAX_WAVE_DISTANCE;
     const h=wave.hourly.wave_height&&wave.hourly.wave_height[0],p=wave.hourly.wave_period&&wave.hourly.wave_period[0];
     $("wave").textContent=near&&Number.isFinite(h)?h.toFixed(1)+" m":"海域外";
     $("period").textContent=near&&Number.isFinite(p)
-      ?("周期 "+p.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
+      ?("ピーク周期 "+p.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
       :"周期 -- s";
   }else{
     $("wave").textContent="取得不可";
@@ -2796,12 +2607,12 @@ async function refreshLocalCurrent(req){
 
   if(w){
     const model={lat:Number(w.latitude),lng:Number(w.longitude)};
-    const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity,near=seaDistance<=20,wc=w.current||{};
+    const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity,near=seaDistance<=OkaForecast.MAX_WAVE_DISTANCE,wc=w.current||{};
     currentSea.wave=near&&Number.isFinite(wc.wave_height)?wc.wave_height:null;
     currentSea.period=near&&Number.isFinite(wc.wave_period)?wc.wave_period:null;
     $("wave").textContent=near&&Number.isFinite(wc.wave_height)?wc.wave_height.toFixed(1)+" m":"海域外";
     $("period").textContent=near&&Number.isFinite(wc.wave_period)
-      ?("周期 "+wc.wave_period.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
+      ?("ピーク周期 "+wc.wave_period.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
       :"周期 -- s";
   }else{
     currentSea.wave=null;currentSea.period=null;
@@ -2820,7 +2631,7 @@ async function refreshSelectedForecast(){
   if(areaDirty)return;
   if(!selectedForecastTime){refreshData();return}
   const req=++dataRequestSeq;loading=true;clearError();$("compareSummary").textContent="";
-  setStatus(modelInfo().localTerrain?"固定時刻の精密地表風（約2m）を計算中…":"固定時刻の"+(modelInfo().dense1km?"1km間隔":"5km")+"予報を取得中…");
+  setStatus(modelInfo().localTerrain?"固定時刻の精密地表風（約2m）を計算中…":"固定時刻の"+(rangeLabel())+"予報を取得中…");
   $("place").textContent=placeName+"　("+rangeLabel()+")";
   try{
     if(modelInfo().localTerrain){await refreshLocalSelected(req);return;}
@@ -2848,12 +2659,12 @@ async function refreshSelectedForecast(){
     if(wave&&wave.hourly){
       const model={lat:Number(wave.latitude),lng:Number(wave.longitude)};
       const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity;
-      const near=seaDistance<=20;
+      const near=seaDistance<=OkaForecast.MAX_WAVE_DISTANCE;
       const h=wave.hourly.wave_height&&wave.hourly.wave_height[0];
       const p=wave.hourly.wave_period&&wave.hourly.wave_period[0];
       $("wave").textContent=near&&Number.isFinite(h)?h.toFixed(1)+" m":"海域外";
       $("period").textContent=near&&Number.isFinite(p)
-        ?("周期 "+p.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
+        ?("ピーク周期 "+p.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
         :"周期 -- s";
     }else{
       $("wave").textContent="取得不可";
@@ -2862,7 +2673,7 @@ async function refreshSelectedForecast(){
 
     const d=new Date(selectedForecastTime);
     const label=(d.getMonth()+1)+"/"+d.getDate()+" "+String(d.getHours()).padStart(2,"0")+"時";
-    setStatus("予報："+label+"　"+(modelInfo().dense1km?"1km間隔49地点":"5km分布表示")+"・時刻固定");
+    setStatus("予報："+label+"　"+rangeLabel()+"・時刻固定");
   }catch(e){
     if(req!==dataRequestSeq)return;
     showError("データ取得で停止："+(e.message||e));
@@ -2881,7 +2692,7 @@ async function refreshData(){
     if(modelInfo().localTerrain){await refreshLocalCurrent(req);return;}
     const ps=samplePoints();
     const windPromise=getWind(ps);
-    const comparePromise=compareMode?getThreeModelComparison(ps,windPromise).catch(()=>null):Promise.resolve(null);
+    const comparePromise=compareMode?getThreeModelComparison(ps).catch(()=>null):Promise.resolve(null);
     const wavePromise=getWave().catch(()=>null);
     const [rows,comparison,w]=await Promise.all([windPromise,comparePromise,wavePromise]);
     if(req!==dataRequestSeq)return;
@@ -2897,8 +2708,8 @@ async function refreshData(){
     if(compareMode){
       const sum=attachComparison(windSamples,comparison);
       $("compareSummary").textContent=comparison
-        ?("比較：一致 "+sum.ok+" / 注意 "+sum.warn+" / 大差 "+sum.bad+"　黄・赤ほどモデル差が大きい")
-        :"3モデル比較データを取得できませんでした";
+        ?(comparison.length+"モデル比較：一致 "+sum.ok+" / 注意 "+sum.warn+" / 大差 "+sum.bad+"　黄・赤ほどモデル差が大きい")
+        :"同時刻の比較用モデルを十分に取得できませんでした";
     }else{
       $("compareSummary").textContent="";
     }
@@ -2918,18 +2729,18 @@ async function refreshData(){
     currentSea.updatedAt=Number.isFinite(apiTime.getTime())?apiTime:new Date();
     $("wind").textContent=Number.isFinite(centerSpeed)?centerSpeed.toFixed(1)+" m/s":"-- m/s";
     $("windDir").textContent=Number.isFinite(centerDir)?compass(centerDir)+"から":"--";
-    $("gust").textContent=modelInfo().gust?(Number.isFinite(centerGust)?centerGust.toFixed(1)+" m/s":"-- m/s"):"提供なし";
+    $("gust").textContent=modelInfo().gust?(Number.isFinite(centerGust)?centerGust.toFixed(1)+" m/s":"欠測"):"提供なし";
 
     if(w){
       const model={lat:Number(w.latitude),lng:Number(w.longitude)};
       const seaDistance=Number.isFinite(model.lat)?hav(center,model):Infinity;
-      const near=seaDistance<=20;
+      const near=seaDistance<=OkaForecast.MAX_WAVE_DISTANCE;
       const wc=w.current||{};
       currentSea.wave=near&&Number.isFinite(wc.wave_height)?wc.wave_height:null;
       currentSea.period=near&&Number.isFinite(wc.wave_period)?wc.wave_period:null;
       $("wave").textContent=near&&Number.isFinite(wc.wave_height)?wc.wave_height.toFixed(1)+" m":"海域外";
       $("period").textContent=near&&Number.isFinite(wc.wave_period)
-        ?("周期 "+wc.wave_period.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
+        ?("ピーク周期 "+wc.wave_period.toFixed(1)+" s / "+marineTrustLabel(seaDistance)+" "+seaDistance.toFixed(0)+"km")
         :"周期 -- s";
     }else{
       currentSea.wave=null;
@@ -2939,10 +2750,9 @@ async function refreshData(){
     }
 
     if(tideData&&tideSelectedDateKey===dayKey(new Date()))scheduleTideDayRender();
-    const updated="更新 "+fmtHM(currentSea.updatedAt);
-    setStatus(compareMode
-      ?("✅ "+modelInfo().label+"＋3モデル差分 / "+updated)
-      :("✅ "+modelInfo().label+"："+(modelInfo().dense1km?"1km間隔・":"半径5km・")+ps.length+"地点 / 中心Current / "+updated));
+    const valid="予報 "+forecastTimeLabel(currentSea.updatedAt.toISOString(),0);
+    const issued=row0.initTime?(" / 発表 "+forecastTimeLabel(row0.initTime,0)):"";
+    setStatus("✅ "+modelInfo().label+" / "+rangeLabel()+" "+ps.length+"表示点 / "+valid+issued);
   }catch(e){
     if(req!==dataRequestSeq)return;
     showError("データ取得で停止："+(e.message||e));

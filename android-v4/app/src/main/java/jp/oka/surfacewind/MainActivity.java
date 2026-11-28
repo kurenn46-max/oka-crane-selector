@@ -152,7 +152,8 @@ public final class MainActivity extends Activity {
 
     private static boolean isAttributionLink(String url) {
         return "https://www.openstreetmap.org/copyright".equals(url)
-                || "https://open-meteo.com/".equals(url)
+                || "https://dynamical.org/api/".equals(url)
+                || "https://upwell.pfeg.noaa.gov/erddap/griddap/ww3_global.html".equals(url)
                 || "https://creativecommons.org/licenses/by/4.0/".equals(url)
                 || "https://maps.gsi.go.jp/development/ichiran.html".equals(url)
                 || "https://www.data.jma.go.jp/kaiyou/data/db/tide/suisan/".equals(url);

@@ -62,18 +62,21 @@ jobs:
           tools_dir="$ANDROID_HOME/build-tools/35.0.0"
           "$tools_dir/apksigner" verify --verbose --print-certs "$apk" | tee qa-evidence/signature.txt
           "$tools_dir/aapt" dump badging "$apk" > qa-evidence/apk-info.txt
-          grep -F "package: name='jp.oka.surfacewind.qa' versionCode='40004' versionName='4.0-qa'" qa-evidence/apk-info.txt
+          grep -F "package: name='jp.oka.surfacewind.forecastqa' versionCode='40005' versionName='4.0-forecast-qa'" qa-evidence/apk-info.txt
           grep -Fx "targetSdkVersion:'35'" qa-evidence/apk-info.txt
           sha256sum "$apk" > qa-evidence/SHA256SUMS
           git rev-parse HEAD > qa-evidence/commit.txt
           candidate=android-v4/app/build/outputs/apk/release/app-release-unsigned.apk
           "$tools_dir/aapt" dump badging "$candidate" > qa-evidence/release-info.txt
-          grep -F "package: name='jp.oka.surfacewind' versionCode='40004' versionName='4.0'" qa-evidence/release-info.txt
+          grep -F "package: name='jp.oka.surfacewind' versionCode='40005' versionName='4.0'" qa-evidence/release-info.txt
           grep -Fx "targetSdkVersion:'35'" qa-evidence/release-info.txt
           sha256sum "$candidate" >> qa-evidence/SHA256SUMS
           unzip -p "$apk" assets/index.html > qa-evidence/packaged-index.html
           cmp qa-evidence/packaged-index.html android-v4/app/src/main/assets/index.html
           unzip -p "$candidate" assets/index.html | cmp - qa-evidence/packaged-index.html
+          unzip -p "$apk" assets/forecast-data.js > qa-evidence/forecast-data.js
+          cmp qa-evidence/forecast-data.js android-v4/app/src/main/assets/forecast-data.js
+          unzip -p "$candidate" assets/forecast-data.js | cmp - qa-evidence/forecast-data.js
       - name: Browser regression and packaged asset checks
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
@@ -85,8 +88,10 @@ jobs:
             for version in 37 38 39 310 311 312; do
               node "scripts/e2e-wind-wave-v${version}.mjs"
             done
-            node scripts/e2e-surface-wind-android.mjs qa-evidence/packaged-index.html
+            node scripts/e2e-surface-wind-android.mjs qa-evidence/packaged-index.html qa-evidence/forecast-data.js
           } 2>&1 | tee qa-evidence/browser-tests.log
+      - name: Check live licensed providers at a public point
+        run: node scripts/check-surface-wind-live.mjs | tee qa-evidence/live-forecast.json
       - name: Save build-checked QA APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -109,13 +114,13 @@ jobs:
             printf '%s\n' 'disable=true' 'image=default' >> "$GITHUB_OUTPUT"
             echo 'KVM unavailable; using software acceleration mode' | tee qa-evidence/emulator-acceleration.txt
           fi
-      - name: Android 15 emulator
+      - name: Android 16 emulator
         env:
           # Emulator 37 requires explicit opt-in to TCG on hosts without /dev/kvm.
           ANDROID_I_WANT_MY_TCG: 'yes'
         uses: ReactiveCircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
         with:
-          api-level: 35
+          api-level: 36
           arch: x86_64
           target: ${{ steps.acceleration.outputs.image }}
           disable-linux-hw-accel: ${{ steps.acceleration.outputs.disable }}
