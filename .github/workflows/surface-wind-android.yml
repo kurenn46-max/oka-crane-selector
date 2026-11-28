@@ -87,6 +87,13 @@ jobs:
             done
             node scripts/e2e-surface-wind-android.mjs qa-evidence/packaged-index.html
           } 2>&1 | tee qa-evidence/browser-tests.log
+      - name: Save build-checked QA APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: surface-wind-v4-build-only-qa
+          path: android-v4/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Select Android emulator acceleration
         id: acceleration
         run: |
@@ -96,18 +103,21 @@ jobs:
             sudo udevadm trigger --name-match=kvm
           fi
           if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo 'disable=false' >> "$GITHUB_OUTPUT"
+            printf '%s\n' 'disable=false' 'image=google_apis' >> "$GITHUB_OUTPUT"
             echo 'KVM available' | tee qa-evidence/emulator-acceleration.txt
           else
-            echo 'disable=true' >> "$GITHUB_OUTPUT"
+            printf '%s\n' 'disable=true' 'image=default' >> "$GITHUB_OUTPUT"
             echo 'KVM unavailable; using software acceleration mode' | tee qa-evidence/emulator-acceleration.txt
           fi
       - name: Android 15 emulator
+        env:
+          # Emulator 37 requires explicit opt-in to TCG on hosts without /dev/kvm.
+          ANDROID_I_WANT_MY_TCG: 'yes'
         uses: ReactiveCircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
         with:
           api-level: 35
           arch: x86_64
-          target: google_apis
+          target: ${{ steps.acceleration.outputs.image }}
           disable-linux-hw-accel: ${{ steps.acceleration.outputs.disable }}
           emulator-boot-timeout: 780
           disable-animations: true
