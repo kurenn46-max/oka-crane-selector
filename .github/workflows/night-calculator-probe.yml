@@ -28,7 +28,7 @@ jobs:
               return json.load(urllib.request.urlopen(req,timeout=90))['response']
           out=[]
           for i,(sym,name) in enumerate(zip(ops,['add','subtract','multiply','divide'])):
-              p=f'Write Python function def {name}(a,b) with a single return expression implementing arithmetic {sym}. For division allow Python ZeroDivisionError. Return only function.'
+              p=f'Write Python function def {name}(a,b) with a single return expression implementing arithmetic {sym}. Return only function. Do not use try, except, if, or custom error messages.'
               for attempt in range(2):
                   s=ask(p)
                   try:
@@ -53,7 +53,7 @@ jobs:
                       break
                   except Exception as ex:
                       print(json.dumps(dict(function=name,attempt=attempt,passed=False,error=str(ex),response=s)),flush=True)
-                      p+=' Previous answer rejected. Use exactly one return expression with a and b and the requested operator.'
+                      p+=' Previous answer rejected because extra control flow is forbidden. Python automatically raises ZeroDivisionError for a / 0; do not catch it. Use exactly one return expression with a and b and the requested operator.'
               else:raise SystemExit('NEEDS_NIGHT_REVIEW '+name)
           pathlib.Path('/tmp/calculator_engine.py').write_text('\n\n'.join(out))
           print('CALCULATOR_ENGINE_PASS 120 cases; generated functions saved in runner; no arbitrary code execution')
