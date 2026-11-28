@@ -1,0 +1,51 @@
+name: Ollama local code probe
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/ollama-code-probe.yml']
+permissions: {}
+concurrency:
+  group: ollama-code-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Install and benchmark local coding model
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://ollama.com/install.sh -o /tmp/ollama-install.sh
+          bash /tmp/ollama-install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          export OLLAMA_NUM_PARALLEL=1
+          export OLLAMA_MAX_LOADED_MODELS=1
+          ollama serve >/tmp/ollama.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11435/api/tags && break; sleep 2; done
+          ollama --version
+          timeout 240 ollama pull qwen2.5-coder:1.5b
+          ollama list
+          free -m
+          python3 - <<'PY'
+          import json, urllib.request, ast
+          prompt = "For a wind direction display, repair def normalize(deg): return deg % 180 so that integer degrees wrap into 0 through 359. Return only one Python function on one line, no markdown."
+          payload = dict(model="qwen2.5-coder:1.5b",prompt=prompt,stream=False,options=dict(temperature=0,num_predict=100,num_ctx=1024))
+          req=urllib.request.Request("http://127.0.0.1:11435/api/generate",data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=180) as r: result=json.load(r)
+          print(json.dumps({k:result.get(k) for k in ("response","total_duration","load_duration","eval_count","eval_duration")}))
+          lines=[x.strip() for x in result["response"].splitlines() if x.strip().startswith("def normalize(")]
+          assert len(lines)==1
+          tree=ast.parse(lines[0])
+          expected=ast.parse("def normalize(deg): return deg % 360")
+          assert ast.dump(tree)==ast.dump(expected)
+          ns={}
+          exec(compile(tree,"<verified>","exec"),ns)
+          for x,y in [(-1,359),(0,0),(359,359),(360,0),(721,1),(-720,0)]:
+              assert ns["normalize"](x)==y
+          print("LOCAL_MODEL_PASS 6/6")
+          PY
+          ollama ps
+          free -m
