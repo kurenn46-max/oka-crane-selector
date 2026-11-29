@@ -109,5 +109,12 @@
     "status": "experiment_planned",
     "protocol": "mai/protocol-v1.1.md",
     "next": "Implement isolated A/B/C comparison using WIND-002 fixed judge: single prompt vs three stages vs five stages; record raw output, syntax, stdout contamination, semantic tests, total time and intervention. No product writes or paid services."
+  },
+  "integration_coordination": {
+    "status": "operator_reported_codex_assignment",
+    "core_owner": "Codex operator session",
+    "mai_owner": "Night research",
+    "scope": "MAI isolated benchmark and output validation only; reuse CORE/DIRECT interfaces after verified handoff",
+    "acceptance": "actual run ID, pinned SHA, independent test results, no duplicate orchestration"
   }
 }
