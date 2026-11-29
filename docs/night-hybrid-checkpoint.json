@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "source": "manual",
-  "base_sha": "be89531cff24b78dc3cdd37cfe7e529998bcc2f9",
+  "source": "scheduled",
+  "base_sha": "15547c6c82c4428ef7647757d5baab4ee69cf80a",
   "tournament": {
     "run": 46204195900,
     "results": {
@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "Implement calculator state-machine independent tests; inspect active runs before editing",
+  "next": "Recover corrected two-model state probe; inspect Little Coder pinned source and license; full app comparison remains unverified",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -22,5 +22,36 @@
   "limitations": [
     "Checkpoint protocol is cooperative, not an atomic execution lock",
     "Android UI and end-to-end autonomous execution unverified"
-  ]
+  ],
+  "state_probe": {
+    "run": 46211447725,
+    "attempts": [
+      {
+        "passed": 0,
+        "total": 11,
+        "seconds": 43.22
+      },
+      {
+        "passed": 0,
+        "total": 11,
+        "seconds": 80.2
+      }
+    ],
+    "diagnosis": "Candidate demo stdout polluted oracle; genuine state errors also present. Scores invalid as pure functional measurement.",
+    "human_interventions": 0,
+    "ram": null
+  },
+  "thinking_probe": {
+    "run": 46211447707,
+    "default": {
+      "passed": false,
+      "seconds": 88.11,
+      "tokens": 512
+    },
+    "off": {
+      "passed": true,
+      "seconds": 3.29,
+      "tokens": 18
+    }
+  }
 }
