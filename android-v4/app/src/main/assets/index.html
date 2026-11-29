@@ -434,6 +434,7 @@ function updateAreaControls(){
 }
 function markAreaDirty(){
   areaDirty=true;
+  windSamplesStale=true;
   invalidateLiveRequests();
   loading=false;
   forecastLoading=false;
@@ -460,6 +461,7 @@ function markAreaDirty(){
 }
 
 let windSamples=[];
+let windSamplesStale=false;
 let currentSea={wind:null,gust:null,wave:null,period:null,updatedAt:null};
 let drag=null, loading=false, refreshTimer=null,mapRenderRaf=null;
 let dataRequestSeq=0,forecastRequestSeq=0,tideRequestSeq=0,locationRequestSeq=0;
@@ -2320,7 +2322,7 @@ function renderMap(){
 
 function renderWindMarkers(){
   const layer=$("windLayer");layer.replaceChildren();
-  $("mapForecastHint").textContent=areaDirty&&windSamples.length?"前回取得の予報・範囲決定で更新":"地図を移動 → 範囲決定で更新";
+  $("mapForecastHint").textContent=(areaDirty||windSamplesStale)&&windSamples.length?"前回取得の予報・範囲決定で更新":"地図を移動 → 範囲決定で更新";
   const wrap=$("mapWrap"),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
   const cp=project(center.lat,center.lng,zoom),stride=modelInfo().localTerrain?localRenderStride():1;
   const occupied=[];
@@ -2334,7 +2336,7 @@ function renderWindMarkers(){
     if(occupied.some(q=>Math.abs(q.x-sx)<100&&Math.abs(q.y-sy)<64))return;
     occupied.push({x:sx,y:sy});
     const el=document.createElement("div");el.className="marker"+(x.compareLevel?(" "+x.compareLevel):"");
-    if(areaDirty){el.style.opacity="0.65";el.title="前回取得した予報・範囲決定で更新";}
+    if(areaDirty||windSamplesStale){el.style.opacity="0.65";el.title="前回取得した予報・範囲決定で更新";}
     el.style.left=sx+"px";el.style.top=sy+"px";
     const to=(x.dir+180)%360,prefix=x.estimated?"≈":"";
     el.innerHTML='<div class="arrow" style="transform:rotate('+to+'deg)">↑</div><div class="tag">'+prefix+x.speed.toFixed(1)+' m/s</div>';
@@ -2557,8 +2559,10 @@ async function refreshLocalSelected(req){
     getWaveAtTime(selectedForecastTime).catch(()=>null)
   ]);
   if(req!==dataRequestSeq)return;
-  windSamples=await buildLocalSurfaceSamples(rows,anchors,false);
+  const nextSamples=await buildLocalSurfaceSamples(rows,anchors,false);
   if(req!==dataRequestSeq)return;
+  windSamples=nextSamples;
+  windSamplesStale=false;
   renderWindMarkers();
 
   const cc=windSamples.find(x=>x.isCenter)||windSamples[0]||{};
@@ -2595,8 +2599,10 @@ async function refreshLocalCurrent(req){
     getWave().catch(()=>null)
   ]);
   if(req!==dataRequestSeq)return;
-  windSamples=await buildLocalSurfaceSamples(rows,anchors,true);
+  const nextSamples=await buildLocalSurfaceSamples(rows,anchors,true);
   if(req!==dataRequestSeq)return;
+  windSamples=nextSamples;
+  windSamplesStale=false;
   renderWindMarkers();
 
   const cc=windSamples.find(x=>x.isCenter)||windSamples[0]||{};
@@ -2635,7 +2641,7 @@ async function refreshLocalCurrent(req){
 async function refreshSelectedForecast(){
   if(areaDirty)return;
   if(!selectedForecastTime){refreshData();return}
-  const req=++dataRequestSeq;loading=true;clearError();$("compareSummary").textContent="";
+  const req=++dataRequestSeq;loading=true;windSamplesStale=true;renderWindMarkers();clearError();$("compareSummary").textContent="";
   setStatus(modelInfo().localTerrain?"固定時刻の精密地表風（約2m）を計算中…":"固定時刻の"+(rangeLabel())+"予報を取得中…");
   $("place").textContent=placeName+"　("+rangeLabel()+")";
   try{
@@ -2648,12 +2654,13 @@ async function refreshSelectedForecast(){
     if(req!==dataRequestSeq)return;
 
     windSamples=rows.map((x,i)=>({
-      lat:ps[i].lat,lng:ps[i].lng,
+      lat:ps[i].lat,lng:ps[i].lng,isCenter:ps[i].isCenter===true,
       speed:x.hourly&&x.hourly.wind_speed_10m&&x.hourly.wind_speed_10m[0],
       dir:x.hourly&&x.hourly.wind_direction_10m&&x.hourly.wind_direction_10m[0],
       gust:x.hourly&&x.hourly.wind_gusts_10m&&x.hourly.wind_gusts_10m[0],
       compareLevel:""
     }));
+    windSamplesStale=false;
     renderWindMarkers();
 
     const cc=windSamples[0]||{};
@@ -2690,7 +2697,7 @@ async function refreshSelectedForecast(){
 
 async function refreshData(){
   if(areaDirty)return;
-  const req=++dataRequestSeq;loading=true;clearError();updateLearningBadge();
+  const req=++dataRequestSeq;loading=true;windSamplesStale=true;renderWindMarkers();clearError();updateLearningBadge();
   setStatus(modelInfo().localTerrain?"精密地表風：約2m風を計算中…":modelInfo().label+" の風を取得中…");
   $("place").textContent=placeName+"　("+rangeLabel()+")";
   try{
@@ -2703,12 +2710,13 @@ async function refreshData(){
     if(req!==dataRequestSeq)return;
 
     windSamples=rows.map((x,i)=>({
-      lat:ps[i].lat,lng:ps[i].lng,
+      lat:ps[i].lat,lng:ps[i].lng,isCenter:ps[i].isCenter===true,
       speed:x.hourly&&x.hourly.wind_speed_10m&&x.hourly.wind_speed_10m[0],
       dir:x.hourly&&x.hourly.wind_direction_10m&&x.hourly.wind_direction_10m[0],
       gust:x.hourly&&x.hourly.wind_gusts_10m&&x.hourly.wind_gusts_10m[0],
       compareLevel:""
     }));
+    windSamplesStale=false;
 
     if(compareMode){
       const sum=attachComparison(windSamples,comparison);
