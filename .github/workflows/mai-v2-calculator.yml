@@ -1,4 +1,4 @@
-name: MAI V2 calculator real model
+name: MAI public synthetic calculator comparison
 on:
   pull_request:
     paths: ['.github/workflows/mai-v2-calculator.yml']
@@ -8,49 +8,71 @@ concurrency:
   group: mai-v2-calculator
   cancel-in-progress: false
 jobs:
-  real-model:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'experiment/opencode-synthetic-probe'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Fetch pinned CORE integration
-        run: |
-          git clone --no-checkout https://github.com/kurenn46-max/night-ai-bridge.git /tmp/core
-          git -C /tmp/core checkout 302fb54fcb8e65d2a8da7dc77dbdfcb11fe7d132
-          cp -r /tmp/core/nightcore ./nightcore-mai
-      - name: Prepare model and isolated judge
+      - name: Prepare local model
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
           ollama serve > /tmp/ollama.log 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 2; done
           ollama pull qwen2.5-coder:3b
-          ollama show qwen2.5-coder:3b
-          docker pull node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
-      - name: Execute CORE mailbox and independent calculator judge
+          ollama list
+          docker pull node:22-alpine
+      - name: Independent synthetic comparison
         run: |
-          mkdir -p evidence
-          python3 -m py_compile nightcore-mai/mai_bridge.py
-          PYTHONPATH=nightcore-mai python3 - <<'PY'
-          import json, pathlib, mai_bridge as m
-          from urllib.request import Request, urlopen
-          def engine(prompt,budget):
-              body=json.dumps({"model":"qwen2.5-coder:3b","messages":[{"role":"user","content":prompt}],"stream":False,"options":{"temperature":0,"num_predict":budget,"num_ctx":4096}}).encode()
-              with urlopen(Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"}),timeout=150) as response:
-                  data=json.load(response)
-              return data["message"]["content"], {"prompt_eval_count":data.get("prompt_eval_count"),"eval_count":data.get("eval_count")}
-          root=pathlib.Path("evidence/mailbox").resolve()
-          for mode in ("simple","moderate","complex"):
-              eid=m.submit(root,"research",mode,"MAI-CALC-001")
-              result=m.work(root,eid,engine=engine)
-              collected=m.collect(root,eid)
-              assert result==collected and collected["execution_id"]==eid
-              pathlib.Path("evidence",mode+".json").write_text(json.dumps(collected,ensure_ascii=False,indent=2))
-              print("MAI_RESULT",mode,json.dumps({"execution_id":eid,"status":collected["result"]["status"],"candidates":[{"passed":c["passed"],"case_count":c["case_count"]} for c in collected["result"]["candidates"]]}))
+          python3 - <<'PY'
+          import json, os, time, hashlib, pathlib, subprocess, tempfile, re
+          from urllib.request import Request,urlopen
+          model="qwen2.5-coder:3b"
+          cases=[(["4","+","8","="],"12"),(["9","-","6","="],"3"),(["7","*","8","="],"56"),(["9","/","3","="],"3"),(["0",".","1","+","0",".","2","="],"0.3"),(["2","+","3","*","4","="],"20"),(["2","0","0","+","1","0","%","="],"220"),(["2","0","0","-","1","0","%","="],"180"),(["2","0","0","*","1","0","%","="],"20"),(["8","0","/","2","5","%","="],"320"),(["5","0","%"],"0.5"),(["8","/","0","="],"Error"),(["8","/","0","=","AC","6"],"6"),(["8","/","0","=","4"],"4"),(["5","±"],"-5"),(["1","2","⌫"],"1"),(["1",".",".","2"],"1.2"),(["0","0","7"],"7")]
+          spec="Implement CommonJS module.exports={calculate}. calculate(keys) returns display string after processing array of key strings. Start at 0. Digits, decimal (ignore duplicate dot), + - * / immediate left-to-right, =, AC reset, ± sign, ⌫ backspace, % standalone divides by 100, relative to accumulator for +/-, fractional for */. Division by zero displays Error; digit or AC recovers. Format to 12 significant digits, remove trailing zeros and leading zeros. No dependencies, no console output, no tests. Return code only."
+          root=pathlib.Path("evidence");root.mkdir(exist_ok=True)
+          def call(prompt,budget):
+              start=time.monotonic()
+              body=json.dumps(dict(model=model,messages=[dict(role="user",content=prompt)],stream=False,options=dict(temperature=0,num_predict=budget,num_ctx=4096))).encode()
+              with urlopen(Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"}),timeout=180) as response: d=json.load(response)
+              return dict(raw=d["message"]["content"],seconds=time.monotonic()-start,tokens=d.get("eval_count"),prompt_tokens=d.get("prompt_eval_count"))
+          def judge(raw):
+              code=raw.strip()
+              m=re.fullmatch(r"```(?:javascript|js)?\s*\n(.*?)\n```",code,re.S)
+              if m: code=m.group(1)
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp);p.chmod(0o755)
+                  (p/"candidate.cjs").write_text(code)
+                  (p/"judge.cjs").write_text("const cases="+json.dumps(cases)+";let noise=[];for(const k of ['log','error','warn','info','assert'])console[k]=(...a)=>noise.push(k);let f;try{f=require('./candidate.cjs').calculate}catch(e){process.stdout.write(JSON.stringify({load_error:String(e)}));process.exit(0)};const results=cases.map(([k,v])=>{try{const a=f(k);return {expected:v,actual:String(a),pass:a===v}}catch(e){return {expected:v,actual:String(e),pass:false}}});process.stdout.write(JSON.stringify({results,noise}));")
+                  cmd=["docker","run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","1000:1000","--memory","128m","--cpus","1","--pids-limit","64","-v",tmp+":/work:ro","node:22-alpine","node","/work/judge.cjs"]
+                  try:
+                      q=subprocess.run(cmd,capture_output=True,text=True,timeout=20);d=json.loads(q.stdout);d["exit"]=q.returncode
+                  except Exception as e:d={"error":str(e)}
+              d["passed"]=sum(x["pass"] for x in d.get("results",[]));d["format_ok"]=not d.get("noise") and "results" in d and d.get("exit")==0
+              d["code"]=code;d["sha256"]=hashlib.sha256(code.encode()).hexdigest();return d
+          out={"run_id":os.environ["GITHUB_RUN_ID"],"sha":os.environ["GITHUB_SHA"],"model":model,"scope":"public synthetic only; not CORE integration","cases":cases,"modes":[]}
+          for mode in [1,3,5]:
+              start=time.monotonic(); rec={"mode":mode,"calls":[],"attempts":[]}
+              def stage(name,prompt,budget):
+                  d=call(prompt,budget);d["stage"]=name;rec["calls"].append(d);return d["raw"]
+              try:
+                  context=""
+                  if mode>=3: context=stage("specification","Write concise state-machine design, not code. "+spec,400)
+                  if mode==5: context+="\n"+stage("interface","Describe state variables and transitions, no code. "+spec+"\n"+context,400)
+                  raw=stage("implementation",spec+"\nDesign notes:\n"+context,1600)
+                  j=judge(raw);rec["attempts"].append(j)
+                  if mode==5: context=stage("review","Review candidate for bugs, no code. "+spec+"\n"+raw+"\nIndependent failures:"+json.dumps([x for x in j.get("results",[]) if not x["pass"]]),500)
+                  if mode>=3 and (j["passed"]!=18 or not j["format_ok"]):
+                      raw=stage("repair",spec+"\nCandidate:\n"+raw+"\nReview:\n"+context+"\nFailures:\n"+json.dumps(j),1600);rec["attempts"].append(judge(raw))
+              except Exception as e:rec["error"]=str(e)
+              rec["seconds"]=time.monotonic()-start;rec["human_interventions"]=0;out["modes"].append(rec)
+              (root/"result.json").write_text(json.dumps(out,ensure_ascii=False,indent=2))
+              print("MAI_RESULT",json.dumps(rec,ensure_ascii=False),flush=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: mai-v2-calculator-evidence
+          name: mai-public-calculator-evidence
           path: evidence/
