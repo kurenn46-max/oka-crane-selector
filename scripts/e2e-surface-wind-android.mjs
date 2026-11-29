@@ -90,6 +90,32 @@ try {
   assert.ok(await page.locator("#areaApply").isDisabled());
   console.log("PASS: the three forecast cards show wind, gust and wave");
 
+  // A confirmed forecast must remain geographically visible while browsing.
+  const markers = page.locator("#windLayer .marker");
+  assert.ok(await markers.count() > 0);
+  const beforeNavigation = requests;
+  await page.locator("#zoomOut").click();
+  await hasStatus("地図は前回取得データ");
+  assert.ok(await markers.count() > 0);
+  await page.locator("#zoomIn").click();
+  assert.ok(await markers.count() > 0);
+  const mapBox = await page.locator("#mapWrap").boundingBox();
+  assert.ok(mapBox);
+  await page.mouse.move(mapBox.x + mapBox.width/2, mapBox.y + mapBox.height/2);
+  await page.mouse.down();
+  await page.mouse.move(mapBox.x + mapBox.width/2 + 24, mapBox.y + mapBox.height/2 + 12, {steps:4});
+  await page.mouse.up();
+  await hasStatus("地図は前回取得データ");
+  assert.ok(await markers.count() > 0);
+  assert.equal(requests, beforeNavigation);
+  assert.equal(await page.locator("#wind").textContent(), "-- m/s");
+  const positions = await markers.evaluateAll(nodes => nodes.map(n => [parseFloat(n.style.left),parseFloat(n.style.top)]));
+  for(let i=0;i<positions.length;i++)for(let j=0;j<i;j++)
+    assert.ok(Math.abs(positions[i][0]-positions[j][0])>=100 || Math.abs(positions[i][1]-positions[j][1])>=64);
+  await page.locator("#areaApply").click();
+  await hasStatus("✅");
+  console.log("PASS: pan and zoom preserve acquired markers without requests or overlapping labels");
+
   // Move while a current-area request is in flight.
   let release;
   pending = new Promise(resolve => { release = resolve; });
