@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "Validate expanded WIND-002 precision oracle, then compare on distinct synthetic tasks and verify DIRECT GitHub wake round trip using existing integration, no duplicate implementation.",
+  "next": "MAI-CALC-001: inspect integrated mai_bridge.py profile contract; extend isolated adapter to calculator with independent state oracle, then execute real model via CORE and build/test Android APK. No claim of completion until evidence.",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -146,5 +146,36 @@
       "specification stage returned code instead of requested specification",
       "candidate (x % 360 + 360) % 360 loses precision for positive small angles; add independent boundary tests before production adoption"
     ]
+  },
+  "calculator": {
+    "id": "MAI-CALC-001",
+    "department": "research",
+    "purpose": "generalization of integrated CORE/MAI beyond WIND-002",
+    "target": "Android APK",
+    "difficulty": "moderate",
+    "stages": 3,
+    "requirements": [
+      "four arithmetic operations",
+      "decimal accuracy including 0.1+0.2",
+      "sequential immediate execution",
+      "percent: standalone x/100, add/subtract relative to accumulator, multiply/divide fraction",
+      "division by zero error and AC recovery",
+      "sign toggle, backspace, accessible touch UI",
+      "offline Android APK"
+    ],
+    "acceptance": [
+      "independent state-transition tests",
+      "Android emulator UI tests",
+      "APK build and artifact hash",
+      "CORE submit/work/collect same execution ID",
+      "compare single and three stages on same oracle; record model calls and time"
+    ],
+    "constraints": [
+      "no additional cost",
+      "no Codex invocation",
+      "isolated branch",
+      "reuse integration adapter; do not claim WIND profile supports calculator"
+    ],
+    "status": "queued_adapter_extension_required"
   }
 }
