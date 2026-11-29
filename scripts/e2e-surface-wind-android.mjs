@@ -118,6 +118,20 @@ try {
   await hasStatus("✅");
   console.log("PASS: pan and zoom preserve acquired markers without requests or overlapping labels");
 
+  // Retained samples must stay stale until a matching successful refresh.
+  await page.evaluate(() => {
+    markAreaDirty();
+    areaDirty=false;
+    renderWindMarkers();
+  });
+  assert.ok(await markers.count() > 0);
+  assert.equal(await markers.first().evaluate(n=>n.style.opacity), "0.65");
+  assert.match(await page.locator("#mapForecastHint").textContent(), /前回取得/);
+  await page.evaluate(() => refreshData());
+  await hasStatus("✅");
+  assert.equal(await markers.first().evaluate(n=>n.style.opacity), "");
+  console.log("PASS: retained samples stay stale until successful refresh");
+
   // Move while a current-area request is in flight.
   let release;
   pending = new Promise(resolve => { release = resolve; });
