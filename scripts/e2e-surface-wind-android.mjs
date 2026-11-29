@@ -119,15 +119,21 @@ try {
   console.log("PASS: pan and zoom preserve acquired markers without requests or overlapping labels");
 
   // Retained samples must stay stale until a matching successful refresh.
-  await page.evaluate(() => {
-    markAreaDirty();
-    areaDirty=false;
-    renderWindMarkers();
-  });
-  assert.ok(await markers.count() > 0);
-  assert.equal(await markers.first().evaluate(n=>n.style.opacity), "0.65");
-  assert.match(await page.locator("#mapForecastHint").textContent(), /前回取得/);
-  await page.evaluate(() => refreshData());
+  await page.locator("#zoomOut").click();
+  await hasStatus("地図は前回取得データ");
+  let releaseFreshness;
+  pending = new Promise(resolve => { releaseFreshness = resolve; });
+  const freshnessRequest = page.waitForRequest(r => r.url() === "https://api.dynamical.org/v1/forecasts" && r.method() === "POST");
+  try {
+    await page.locator("#areaApply").click();
+    await freshnessRequest;
+    assert.ok(await markers.count() > 0);
+    assert.equal(await markers.first().evaluate(n=>n.style.opacity), "0.65");
+    assert.match(await page.locator("#mapForecastHint").textContent(), /前回取得/);
+  } finally {
+    releaseFreshness();
+    pending = null;
+  }
   await hasStatus("✅");
   assert.equal(await markers.first().evaluate(n=>n.style.opacity), "");
   console.log("PASS: retained samples stay stale until successful refresh");
