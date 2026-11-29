@@ -1,0 +1,71 @@
+name: Night multifile local probe
+on:
+  push:
+    branches: ['experiment/opencode-synthetic-probe']
+    paths: ['.github/workflows/night-multifile-probe.yml']
+permissions: {}
+concurrency:
+  group: night-multifile
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Generate and independently verify two dependent modules
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          sh /tmp/install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 300 ollama pull qwen2.5-coder:3b
+          python3 - <<'PY'
+          import ast,json,urllib.request,re,operator,tempfile,pathlib
+          ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mod:operator.mod}
+          def ask(p):
+              req=urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(dict(model='qwen2.5-coder:3b',prompt=p,stream=False,options=dict(temperature=0,num_ctx=2048,num_predict=180))).encode(),headers={'Content-Type':'application/json'})
+              return json.load(urllib.request.urlopen(req,timeout=90))['response']
+          def parse(s,name,arg,allow_call):
+              blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',s,re.S)
+              if blocks:
+                  assert len(blocks)==1
+                  s=blocks[0]
+              t=ast.parse(s.strip())
+              assert len(t.body)==1 and isinstance(t.body[0],ast.FunctionDef)
+              f=t.body[0]
+              assert f.name==name and [a.arg for a in f.args.args]==[arg] and len(f.body)==1 and isinstance(f.body[0],ast.Return)
+              assert len(list(ast.walk(t)))<50
+              def ev(n,x,fn):
+                  if isinstance(n,ast.Name) and n.id==arg:return x
+                  if isinstance(n,ast.Constant) and type(n.value)==int and abs(n.value)<10000:return n.value
+                  if isinstance(n,ast.BinOp) and type(n.op) in ops:return ops[type(n.op)](ev(n.left,x,fn),ev(n.right,x,fn))
+                  if allow_call and isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='normalize' and len(n.args)==1 and not n.keywords:return fn(ev(n.args[0],x,fn))
+                  raise ValueError('unsupported expression')
+              return 'def '+name+'('+arg+'):\n    return '+ast.unparse(f.body[0].value),lambda x,fn=None:ev(f.body[0].value,x,fn)
+          tasks=[('angles.py','normalize','deg','Repair def normalize(deg): return deg % 180. Normalize integer compass degrees to 0..359.',False),('display.py','opposite','deg','angles.py provides normalize(deg) wrapping integer degrees to 0..359. Implement opposite(deg) using the existing normalize function. Opposite means a half turn of 180 degrees. Examples: opposite(0)=180, opposite(90)=270, opposite(180)=0. Do not define normalize again.',True)]
+          with tempfile.TemporaryDirectory() as d:
+              funcs={}
+              for file,name,arg,p,call in tasks:
+                  for attempt in range(2):
+                      s=ask(p+' Return one Python function, no imports.'+(' Use one return expression only.' if attempt else ''))
+                      try:
+                          code,fn=parse(s,name,arg,call)
+                          for x in range(-720,721):
+                              actual=fn(x,funcs.get('normalize'))
+                              assert actual==(x+(180 if call else 0))%360,(x,actual)
+                          pathlib.Path(d,file).write_text(('from angles import normalize\n' if call else '')+code+'\n')
+                          funcs[name]=fn
+                          print(json.dumps(dict(file=file,attempt=attempt,passed=True,response=s)),flush=True)
+                          break
+                      except Exception as e:
+                          print(json.dumps(dict(file=file,attempt=attempt,passed=False,error=str(e),response=s)),flush=True)
+                          p+=' Previous candidate rejected: '+str(e)+'. Define only '+name+'. Expected opposite(0)=180 and opposite(180)=0 for opposite; normalize(360)=0 for normalize.'
+                  else:raise SystemExit('NEEDS_NIGHT_REVIEW '+file)
+              assert len(funcs)==2
+              import subprocess,sys
+              subprocess.run([sys.executable,'-I','-c', 'import sys;sys.path.insert(0,sys.argv[1]);from angles import normalize;from display import opposite;assert all(normalize(x)==x%360 and opposite(x)==(x+180)%360 for x in range(-720,721));print("MODULE_IMPORT_PASS 2882")',d],check=True,timeout=10)
+              print('MULTIFILE_SAFE_INTERPRETER_PASS 2882 cases; two files written; validated expressions reconstructed and imported')
+          PY

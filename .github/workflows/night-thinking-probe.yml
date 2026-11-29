@@ -1,0 +1,37 @@
+name: Night thinking budget probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/night-thinking-probe.yml'
+permissions: {}
+concurrency:
+  group: night-thinking-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - run: |
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          bash /tmp/install.sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 360 ollama pull qwen3.5:4b
+          python3 - <<'PY'
+          import urllib.request,json,time,ast,re
+          for mode in ('default','no-thinking'):
+              payload=dict(model='qwen3.5:4b',prompt='Return only Python code: define add(a,b) returning a+b. No explanation.',stream=False,options=dict(temperature=0,num_predict=512,num_ctx=2048))
+              if mode=='no-thinking': payload['think']=False
+              t=time.monotonic()
+              try:
+                  r=json.load(urllib.request.urlopen(urllib.request.Request('http://localhost:11434/api/generate',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'}),timeout=150))
+                  s=r.get('response','').strip()
+                  m=re.search(r'```(?:python)?\s*(.*?)```',s,re.S)
+                  if m:s=m.group(1)
+                  try: ok=ast.dump(ast.parse(s))==ast.dump(ast.parse('def add(a,b): return a+b'))
+                  except SyntaxError:ok=False
+                  print(json.dumps(dict(mode=mode,passed=ok,seconds=round(time.monotonic()-t,2),tokens=r.get('eval_count'),thinking_chars=len(r.get('thinking','')),response=s,done_reason=r.get('done_reason'))),flush=True)
+              except Exception as e:print(json.dumps(dict(mode=mode,error=str(e))),flush=True)
+          PY

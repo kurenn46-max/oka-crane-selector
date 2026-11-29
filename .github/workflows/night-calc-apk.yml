@@ -1,0 +1,104 @@
+name: Night Calc APK
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths: ['.github/workflows/night-calc-apk.yml']
+permissions: {}
+jobs:
+  build:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Build and test calculator
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p src/night/calc classes dex
+          cat > src/night/calc/Engine.java <<'EOF'
+          package night.calc;
+          import java.math.*;
+          public class Engine {
+            public static String calc(String a,String op,String b) {
+              BigDecimal x=new BigDecimal(a),y=new BigDecimal(b),z;
+              switch(op){
+                case "+":z=x.add(y);break;
+                case "-":z=x.subtract(y);break;
+                case "*":z=x.multiply(y);break;
+                case "/":z=x.divide(y,MathContext.DECIMAL64);break;
+                default:throw new IllegalArgumentException();
+              }
+              return z.stripTrailingZeros().toPlainString();
+            }
+          }
+          EOF
+          cat > Test.java <<'EOF'
+          import night.calc.Engine;
+          public class Test {
+            public static void main(String[] args){
+              String[][] cases={{"2","+","3","5"},{"2","-","3","-1"},{"128","*","4","512"},{"8","/","2","4"},{"0.1","+","0.2","0.3"},{"-2","*","-3","6"},{"0","/","2","0"}};
+              for(String[] c:cases)if(!Engine.calc(c[0],c[1],c[2]).equals(c[3]))throw new AssertionError();
+              try{Engine.calc("1","/","0");throw new AssertionError();}catch(ArithmeticException ok){}
+              System.out.println("JVM_ENGINE_PASS 8/8");
+            }
+          }
+          EOF
+          javac -d classes src/night/calc/Engine.java Test.java
+          java -cp classes Test
+          rm classes/Test.class
+          cat > src/night/calc/Main.java <<'EOF'
+          package night.calc;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.widget.*;
+          import android.view.Gravity;
+          import java.math.BigDecimal;
+          public class Main extends Activity {
+            String value="0",left=null,op=null; boolean fresh=true; TextView display;
+            public void onCreate(Bundle b){
+              super.onCreate(b);
+              LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,12,12,12);root.setBackgroundColor(0xff202124);
+              display=new TextView(this);display.setTextSize(42);display.setTextColor(-1);display.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);root.addView(display,new LinearLayout.LayoutParams(-1,0,2));
+              String[][] keys={{"AC","±","%","÷"},{"7","8","9","×"},{"4","5","6","−"},{"1","2","3","+"},{"0",".","⌫","="}};
+              for(String[] row:keys){LinearLayout line=new LinearLayout(this);root.addView(line,new LinearLayout.LayoutParams(-1,0,1));for(String k:row){Button button=new Button(this);button.setText(k);button.setTextSize(24);line.addView(button,new LinearLayout.LayoutParams(0,-1,1));button.setOnClickListener(v->press(k));}}
+              setContentView(root);show();
+            }
+            void show(){display.setText(value);}
+            void press(String k){
+              try{
+                if(k.equals("AC")){value="0";left=null;op=null;fresh=true;}
+                else if(k.matches("[0-9.]")){if(fresh||value.equals("Error")){value="0";fresh=false;}if(k.equals(".")){if(!value.contains("."))value+=".";}else if(value.length()<24)value=value.equals("0")?k:value+k;}
+                else if(k.equals("±")){value=new BigDecimal(value).negate().stripTrailingZeros().toPlainString();}
+                else if(k.equals("%")){value=new BigDecimal(value).movePointLeft(2).stripTrailingZeros().toPlainString();}
+                else if(k.equals("⌫")){if(!fresh&&value.length()>1)value=value.substring(0,value.length()-1);else value="0";if(value.equals("-"))value="0";}
+                else if(k.equals("=")){if(op!=null){value=Engine.calc(left,op,value);left=null;op=null;}fresh=true;}
+                else{if(op!=null&&!fresh)value=Engine.calc(left,op,value);left=value;op=k.equals("÷")?"/":k.equals("×")?"*":k.equals("−")?"-":k;fresh=true;}
+              }catch(Exception e){value="Error";left=null;op=null;fresh=true;}show();
+            }
+          }
+          EOF
+          cat > AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="night.calc" android:versionCode="1" android:versionName="1.0-test">
+            <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+            <application android:label="NIGHT CALC" android:theme="@android:style/Theme.Material.NoActionBar">
+              <activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+            </application>
+          </manifest>
+          EOF
+          SDK="${ANDROID_HOME:?}"
+          BT=$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          JAR=$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)
+          javac -source 8 -target 8 -cp "$JAR" -d classes src/night/calc/*.java
+          "$BT/d8" --min-api 23 --lib "$JAR" --output dex $(find classes -name '*.class')
+          "$BT/aapt" package -f -M AndroidManifest.xml -I "$JAR" -F unsigned.apk
+          zip -j unsigned.apk dex/classes.dex
+          "$BT/zipalign" -f 4 unsigned.apk aligned.apk
+          keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -dname CN=NightCalcTest -keyalg RSA -keysize 2048 -validity 3650
+          "$BT/apksigner" sign --ks test.jks --ks-pass pass:android --key-pass pass:android --out NIGHT_CALC_V1_TEST.apk aligned.apk
+          "$BT/apksigner" verify --verbose NIGHT_CALC_V1_TEST.apk
+          sha256sum NIGHT_CALC_V1_TEST.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NIGHT-CALC-V1-TEST
+          path: NIGHT_CALC_V1_TEST.apk
+          retention-days: 7

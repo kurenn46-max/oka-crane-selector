@@ -1,0 +1,114 @@
+name: MAI public synthetic calculator comparison
+on:
+  pull_request:
+    paths: ['.github/workflows/mai-v2-calculator.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mai-v2-calculator
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare local model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 2; done
+          ollama pull qwen2.5-coder:3b
+          ollama list
+          docker pull node:22-alpine
+      - name: Independent synthetic comparison
+        run: |
+          python3 - <<'PY'
+          import json, os, time, hashlib, pathlib, subprocess, tempfile, re
+          from urllib.request import Request,urlopen
+          model="qwen2.5-coder:3b"
+          cases=[(["4","+","8","="],"12"),(["9","-","6","="],"3"),(["7","*","8","="],"56"),(["9","/","3","="],"3"),(["0",".","1","+","0",".","2","="],"0.3"),(["2","+","3","*","4","="],"20"),(["2","0","0","+","1","0","%","="],"220"),(["2","0","0","-","1","0","%","="],"180"),(["2","0","0","*","1","0","%","="],"20"),(["8","0","/","2","5","%","="],"320"),(["5","0","%"],"0.5"),(["8","/","0","="],"Error"),(["8","/","0","=","AC","6"],"6"),(["8","/","0","=","4"],"4"),(["5","±"],"-5"),(["1","2","⌫"],"1"),(["1",".",".","2"],"1.2"),(["0","0","7"],"7")]
+          spec="Implement CommonJS module.exports={calculate}. calculate(keys) returns display string after processing array of key strings. Start at 0. Digits, decimal (ignore duplicate dot), + - * / immediate left-to-right, =, AC reset, ± sign, ⌫ backspace, % standalone divides by 100, relative to accumulator for +/-, fractional for */. Division by zero displays Error; digit or AC recovers. Format to 12 significant digits, remove trailing zeros and leading zeros. No dependencies, no console output, no tests. Return code only."
+          root=pathlib.Path("evidence");root.mkdir(exist_ok=True)
+          def call(prompt,budget):
+              start=time.monotonic()
+              body=json.dumps(dict(model=model,messages=[dict(role="user",content=prompt)],stream=False,options=dict(temperature=0,num_predict=budget,num_ctx=4096))).encode()
+              with urlopen(Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"}),timeout=180) as response: d=json.load(response)
+              return dict(raw=d["message"]["content"],seconds=time.monotonic()-start,tokens=d.get("eval_count"),prompt_tokens=d.get("prompt_eval_count"))
+          def judge(raw):
+              code=raw.strip()
+              m=re.fullmatch(r"```(?:javascript|js)?\s*\n(.*?)\n```",code,re.S)
+              if m: code=m.group(1)
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp);p.chmod(0o755)
+                  (p/"candidate.cjs").write_text(code)
+                  (p/"judge.cjs").write_text("const cases="+json.dumps(cases)+";let noise=[];for(const k of ['log','error','warn','info','assert'])console[k]=(...a)=>noise.push(k);let f;try{f=require('./candidate.cjs').calculate}catch(e){process.stdout.write(JSON.stringify({load_error:String(e)}));process.exit(0)};const results=cases.map(([k,v])=>{try{const a=f(k);return {expected:v,actual:String(a),pass:a===v}}catch(e){return {expected:v,actual:String(e),pass:false}}});process.stdout.write(JSON.stringify({results,noise}));")
+                  cmd=["docker","run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","1000:1000","--memory","128m","--cpus","1","--pids-limit","64","-v",tmp+":/work:ro","node:22-alpine","node","/work/judge.cjs"]
+                  try:
+                      q=subprocess.run(cmd,capture_output=True,text=True,timeout=20);d=json.loads(q.stdout);d["exit"]=q.returncode
+                  except Exception as e:d={"error":str(e)}
+              d["passed"]=sum(x["pass"] for x in d.get("results",[]));d["format_ok"]=not d.get("noise") and "results" in d and d.get("exit")==0
+              d["code"]=code;d["sha256"]=hashlib.sha256(code.encode()).hexdigest();return d
+          out={"run_id":os.environ["GITHUB_RUN_ID"],"sha":os.environ["GITHUB_SHA"],"model":model,"scope":"public synthetic only; not CORE integration","cases":cases,"modes":[]}
+          # Night-owned state machine; MAI owns four independently generated helpers.
+          parts=[
+            ("arithmetic","function arithmetic(a,b,op): return numeric +,-,*,/ result; division by zero returns NaN. JavaScript function declaration only."),
+            ("percent","function percent(a,b,op): return a*b/100 for + or -, otherwise b/100. JavaScript function declaration only."),
+            ("format","function format(n): return Error for nonfinite, otherwise String(Number(n.toPrecision(12))). JavaScript function declaration only."),
+            ("digit","function digit(s,k): append digit or decimal to string s; ignore repeated decimal, replace initial zero on digit. JavaScript function declaration only.")
+          ]
+          skeleton="""function calculate(keys){
+            let s='0',a=0,op='',fresh=true,err=false;
+            for(const k of keys){
+              if(k==='AC'){s='0';a=0;op='';fresh=true;err=false;continue;}
+              if(/^\\d$/.test(k)||k==='.'){if(err){s='0';a=0;op='';err=false;fresh=true;}if(fresh){s='0';fresh=false;}s=digit(s,k);continue;}
+              if(err)continue;
+              if(k==='±'){s=String(-Number(s));continue;}
+              if(k==='⌫'){s=s.slice(0,-1)||'0';continue;}
+              if(k==='%'){s=format(percent(a,Number(s),op));continue;}
+              if(['+','-','*','/','='].includes(k)){
+                if(op&&!fresh){s=format(arithmetic(a,Number(s),op));if(s==='Error'){err=true;continue;}}
+                a=Number(s);op=k==='='?'':k;fresh=true;
+              }
+            }return err?'Error':format(Number(s));
+          }module.exports={calculate};"""
+          # V2.2: reuse only independently checked public V2.1 helpers.
+          baseline="{\"mode\":\"night-designed-parts\",\"calls\":[{\"raw\":\"```javascript\\nfunction arithmetic(a, b, op) {\\n  switch (op) {\\n    case '+':\\n      return a + b;\\n    case '-':\\n      return a - b;\\n    case '*':\\n      return a * b;\\n    case '/':\\n      return b !== 0 ? a / b : NaN;\\n    default:\\n      return NaN;\\n  }\\n}\\n```\",\"seconds\":7.32218195300004,\"tokens\":77,\"prompt_tokens\":67,\"stage\":\"arithmetic\"},{\"raw\":\"```javascript\\nfunction percent(a, b, op) {\\n  if (op === '+' || op === '-') {\\n    return a * b / 100;\\n  } else {\\n    return b / 100;\\n  }\\n}\\n```\",\"seconds\":4.981429917000014,\"tokens\":52,\"prompt_tokens\":70,\"stage\":\"percent\"},{\"raw\":\"```javascript\\nfunction format(n) {\\n  if (!isFinite(n)) {\\n    return new Error(\\\"Non-finite number\\\");\\n  }\\n  return String(Number(n.toPrecision(12)));\\n}\\n```\",\"seconds\":4.180166363000012,\"tokens\":42,\"prompt_tokens\":65,\"stage\":\"format\"},{\"raw\":\"```javascript\\nfunction digit(s, k) {\\n  if (k === 0) return s;\\n  if (s.includes('.')) {\\n    const parts = s.split('.');\\n    if (parts[1].includes(k.toString())) return s;\\n    parts[1] = parts[1].replace(/^0+/, '') + k.toString();\\n    return parts.join('.');\\n  }\\n  return s + k.toString();\\n}\\n```\",\"seconds\":7.484054649999962,\"tokens\":87,\"prompt_tokens\":68,\"stage\":\"digit\"}],\"attempts\":[{\"results\":[{\"expected\":\"12\",\"actual\":\"12\",\"pass\":true},{\"expected\":\"3\",\"actual\":\"3\",\"pass\":true},{\"expected\":\"56\",\"actual\":\"56\",\"pass\":true},{\"expected\":\"3\",\"actual\":\"3\",\"pass\":true},{\"expected\":\"0.3\",\"actual\":\"0.3\",\"pass\":true},{\"expected\":\"20\",\"actual\":\"20\",\"pass\":true},{\"expected\":\"220\",\"actual\":\"220\",\"pass\":true},{\"expected\":\"180\",\"actual\":\"180\",\"pass\":true},{\"expected\":\"20\",\"actual\":\"20\",\"pass\":true},{\"expected\":\"320\",\"actual\":\"320\",\"pass\":true},{\"expected\":\"0.5\",\"actual\":\"0.5\",\"pass\":true},{\"expected\":\"Error\",\"actual\":\"Error: Non-finite number\",\"pass\":false},{\"expected\":\"6\",\"actual\":\"6\",\"pass\":true},{\"expected\":\"4\",\"actual\":\"4\",\"pass\":true},{\"expected\":\"-5\",\"actual\":\"-5\",\"pass\":true},{\"expected\":\"1\",\"actual\":\"1\",\"pass\":true},{\"expected\":\"1.2\",\"actual\":\"Error: Non-finite number\",\"pass\":false},{\"expected\":\"7\",\"actual\":\"7\",\"pass\":true}],\"noise\":[],\"exit\":0,\"passed\":16,\"format_ok\":true,\"code\":\"function arithmetic(a, b, op) {\\n  switch (op) {\\n    case '+':\\n      return a + b;\\n    case '-':\\n      return a - b;\\n    case '*':\\n      return a * b;\\n    case '/':\\n      return b !== 0 ? a / b : NaN;\\n    default:\\n      return NaN;\\n  }\\n}\\nfunction percent(a, b, op) {\\n  if (op === '+' || op === '-') {\\n    return a * b / 100;\\n  } else {\\n    return b / 100;\\n  }\\n}\\nfunction format(n) {\\n  if (!isFinite(n)) {\\n    return new Error(\\\"Non-finite number\\\");\\n  }\\n  return String(Number(n.toPrecision(12)));\\n}\\nfunction digit(s, k) {\\n  if (k === 0) return s;\\n  if (s.includes('.')) {\\n    const parts = s.split('.');\\n    if (parts[1].includes(k.toString())) return s;\\n    parts[1] = parts[1].replace(/^0+/, '') + k.toString();\\n    return parts.join('.');\\n  }\\n  return s + k.toString();\\n}\\nfunction calculate(keys){\\n  let s='0',a=0,op='',fresh=true,err=false;\\n  for(const k of keys){\\n    if(k==='AC'){s='0';a=0;op='';fresh=true;err=false;continue;}\\n    if(/^\\\\d$/.test(k)||k==='.'){if(err){s='0';a=0;op='';err=false;fresh=true;}if(fresh){s='0';fresh=false;}s=digit(s,k);continue;}\\n    if(err)continue;\\n    if(k==='±'){s=String(-Number(s));continue;}\\n    if(k==='⌫'){s=s.slice(0,-1)||'0';continue;}\\n    if(k==='%'){s=format(percent(a,Number(s),op));continue;}\\n    if(['+','-','*','/','='].includes(k)){\\n      if(op&&!fresh){s=format(arithmetic(a,Number(s),op));if(s==='Error'){err=true;continue;}}\\n      a=Number(s);op=k==='='?'':k;fresh=true;\\n    }\\n  }return err?'Error':format(Number(s));\\n}module.exports={calculate};\",\"sha256\":\"170f8aabd1b09fce661b17cf2928b14c0cf4f5e3c83aa7b45d0ded31685f7540\"}],\"night_owned\":\"state machine and interfaces\",\"human_interventions\":0,\"seconds\":24.19789303899995}"
+          baseline=json.loads(baseline)
+          out["historical_v21"]=baseline
+          rec={"mode":"v2.2-one-click","calls":[],"attempts":[],"parts":[],"human_interventions":0,"difficulty":"moderate; Night owns state machine","baseline_run":46240447113}
+          start=time.monotonic()
+          def extract(raw):
+              raw=raw.strip();m=re.fullmatch(r"```(?:javascript|js)?\s*\n(.*?)\n```",raw,re.S)
+              return m.group(1) if m else raw
+          tests={"arithmetic":[([2,3,"+"],5),([9,4,"-"],5),([3,4,"*"],12),([8,2,"/"],4),([1,0,"/"],"NaN")],"percent":[([200,10,"+"],20),([200,10,"-"],20),([80,25,"/"],0.25),([0,50,""],0.5)],"format":[([0.30000000000000004],"0.3"),([0],"0"),([None],"Error")],"digit":[(["0","7"],"7"),(["1.", "."],"1."),(["1.2","2"],"1.22"),(["0","."],"0."),(["0","0"],"0")]}
+          def partcheck(name,code):
+              with tempfile.TemporaryDirectory() as tmp:
+                  p=pathlib.Path(tmp);p.chmod(0o755)
+                  (p/"candidate.cjs").write_text(code+"\nmodule.exports="+name+";")
+                  (p/"judge.cjs").write_text("const f=require('./candidate.cjs');const cases="+json.dumps(tests[name])+";const out=cases.map(([a,e])=>{if(a[0]===null)a[0]=NaN;let v=f(...a);if(Number.isNaN(v))v='NaN';return {actual:v,expected:e,pass:v===e}});process.stdout.write(JSON.stringify(out));")
+                  cmd=["docker","run","--rm","--network","none","--read-only","--cap-drop","ALL","--security-opt","no-new-privileges","--user","1000:1000","--memory","128m","--cpus","1","--pids-limit","64","-v",tmp+":/work:ro","node:22-alpine","node","/work/judge.cjs"]
+                  try:
+                      q=subprocess.run(cmd,capture_output=True,text=True,timeout=20);v=json.loads(q.stdout);return {"ok":q.returncode==0 and len(v)==len(tests[name]) and all(x["pass"] for x in v),"results":v}
+                  except Exception as e:return {"ok":False,"error":str(e)}
+          codes=[]
+          for name,prompt in parts:
+              code=extract(next(x["raw"] for x in baseline["calls"] if x["stage"]==name));check=partcheck(name,code);history=[{"origin":"v2.1","code":code,"check":check}]
+              for retry in range(2):
+                  if check["ok"]:break
+                  d=call("Return only a complete JavaScript function declaration. No explanation. "+prompt+" All arguments are typed as specified; digit arguments are strings. format must return literal string Error, never an Error object. Failed checks: "+json.dumps(check)+" Previous code: "+code,1000);d["stage"]=name;rec["calls"].append(d);code=extract(d["raw"]);check=partcheck(name,code);history.append({"origin":"MAI repair","code":code,"check":check})
+              rec["parts"].append({"name":name,"history":history,"accepted":check["ok"]});codes.append(code)
+          rec["attempts"].append(judge("\n".join(codes+[skeleton])))
+          rec["seconds"]=time.monotonic()-start;rec["accepted"]=all(x["accepted"] for x in rec["parts"]) and rec["attempts"][0]["passed"]==18 and rec["attempts"][0]["format_ok"]
+          out["modes"].append(rec);(root/"result.json").write_text(json.dumps(out,ensure_ascii=False,indent=2))
+          print("MAI_RESULT",json.dumps(rec,ensure_ascii=False),flush=True)
+          if not rec["accepted"]: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mai-public-calculator-evidence
+          path: evidence/

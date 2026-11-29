@@ -1,0 +1,99 @@
+name: MAI Wind pilot
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mai-wind-pilot.yml'
+      - 'mai/requests/MAI-WIND-001.json'
+permissions:
+  contents: read
+concurrency:
+  group: mai-wind-001
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and independently test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/mai-evidence
+          curl -fsSL https://ollama.com/install.sh -o /tmp/mai-install.sh
+          sh /tmp/mai-install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/mai-ollama.log 2>&1 &
+          sleep 5
+          timeout 300 ollama pull qwen2.5-coder:3b
+          docker pull python:3.12-alpine
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, time, re, subprocess, os, hashlib
+          root=pathlib.Path('/tmp/mai-evidence')
+          raw=pathlib.Path('mai/requests/MAI-WIND-001.json').read_bytes()
+          request=json.loads(raw)
+          assert request['id']=='MAI-WIND-001' and request['limits']['max_attempts']==2
+          prompt=request['task']+' Return only Python source, function name exactly normalize_wind_direction, use math.isfinite, no examples.'
+          cases=request['acceptance']+[[720,0],[-720,0],[1080.25,0.25]]
+          judge="""import math,sys,json
+          from candidate import normalize_wind_direction as f
+          cases=json.loads(sys.argv[1])
+          results=[]
+          for x,y in cases:
+              try: ok=math.isclose(f(x),y,abs_tol=1e-10)
+              except Exception: ok=False
+              results.append(bool(ok))
+          for x in [math.nan,math.inf,-math.inf]:
+              try: f(x); ok=False
+              except ValueError: ok=True
+              except Exception: ok=False
+              results.append(ok)
+          print(json.dumps(results))
+          """
+          def test(source):
+              work=pathlib.Path('/tmp/mai-sandbox')
+              work.mkdir(exist_ok=True)
+              (work/'candidate.py').write_text(source)
+              (work/'judge.py').write_text(judge)
+              p=subprocess.run(['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','128m','--cpus','1','--user','65534:65534','-v',str(work)+':/work:ro','-w','/work','python:3.12-alpine','python','-B','judge.py',json.dumps(cases)],capture_output=True,text=True,timeout=15)
+              try:
+                  a=json.loads(p.stdout)
+                  assert p.returncode==0 and len(a)==len(cases)+3 and all(type(x)==bool for x in a)
+                  return a
+              except Exception: return [False]*(len(cases)+3)
+          baseline='import math\ndef normalize_wind_direction(degrees):\n    if not math.isfinite(degrees):\n        raise ValueError("nonfinite")\n    return degrees % 360\n'
+          t=time.monotonic()
+          base=test(baseline)
+          baseline_test_seconds=time.monotonic()-t
+          (root/'night-baseline.py').write_text(baseline)
+          attempts=[]
+          for i in range(2):
+              t=time.monotonic()
+              payload=dict(model='qwen2.5-coder:3b',prompt=prompt,stream=False,options=dict(temperature=0,num_predict=400))
+              res=json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'}),timeout=120))
+              gen=time.monotonic()-t
+              source=res['response'].strip()
+              blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',source,re.S)
+              if len(blocks)==1: source=blocks[0].strip()
+              (root/f'attempt-{i}.py').write_text(source)
+              checks=test(source)
+              attempts.append(dict(generation_seconds=gen,total_seconds=time.monotonic()-t,checks=checks,passed=sum(checks),source_sha256=hashlib.sha256(source.encode()).hexdigest()))
+              print(json.dumps(attempts[-1]),flush=True)
+              if all(checks): break
+              prompt+='\nRepair previous source; failed test indices: '+str([j for j,x in enumerate(checks) if not x])+'\n'+source[:4000]
+          (root/'candidate.py').write_text(source)
+          result=dict(id=request['id'],status='passed' if all(checks) else 'failed',model='qwen2.5-coder:3b',model_listing=subprocess.check_output(['ollama','list'],text=True),request_sha256=hashlib.sha256(raw).hexdigest(),source_sha=os.environ['GITHUB_SHA'],run_id=os.environ['GITHUB_RUN_ID'],attempts=attempts,baseline_checks=base,baseline_test_seconds=baseline_test_seconds,baseline_generation_seconds=None,host_ram=open('/proc/meminfo').readline().strip(),model_peak_ram=None,agent='direct Ollama; OpenCode and NIGHT CORE not yet connected')
+          (root/'result.json').write_text(json.dumps(result,indent=2))
+          print('MAI_RESULT '+json.dumps(result),flush=True)
+          print('MAI_SOURCE '+json.dumps(source),flush=True)
+          if not all(checks) or not all(base): raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MAI-WIND-001-evidence
+          path: /tmp/mai-evidence/
+          retention-days: 7

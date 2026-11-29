@@ -1,0 +1,11 @@
+{
+  "id": "MAI-WIND-002",
+  "task": "Generate JavaScript CommonJS function normalizeWindDirection(x). Accept finite numbers only, throw TypeError otherwise. Return angle in [0,360), canonical positive zero; tiny negative rounding to 360 must return 0. Export via module.exports = {normalizeWindDirection}. No dependencies. Generate separate regression tests after candidate passes.",
+  "limits": {
+    "max_attempts": 2,
+    "paid": false,
+    "production_write": false
+  },
+  "requester": "CEO / wind product",
+  "result_path": "mai/results/MAI-WIND-002.json"
+}

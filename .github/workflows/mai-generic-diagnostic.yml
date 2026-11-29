@@ -1,0 +1,54 @@
+name: MAI generic diagnostic benchmark
+on:
+  pull_request:
+    paths: ['.github/workflows/mai-generic-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Model setup
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 2; done
+          ollama pull qwen2.5-coder:3b
+          docker pull eclipse-temurin:21-jdk
+      - name: Generate and independently test
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json, pathlib, urllib.request, subprocess, re, tempfile, hashlib, time
+          spec='Return only a Java class Candidate with static int classify(boolean running, boolean identity, boolean root, boolean complete, int matches, int eligible). Return 0 if stopped, else 1 if identity false, else 2 if root false, else 3 if incomplete, else 4 if matches <= 0, else 5 if eligible <= 0, else 6 if eligible > 1, else 7. No imports, IO, or dependencies.'
+          cases=[(False,False,False,False,0,0,0),(True,False,True,True,1,1,1),(True,True,False,True,1,1,2),(True,True,True,False,1,1,3),(True,True,True,True,0,0,4),(True,True,True,True,1,0,5),(True,True,True,True,2,2,6),(True,True,True,True,1,1,7),(True,True,True,True,2,1,7)]
+          results=[]
+          prompt=spec
+          for attempt in range(3):
+              start=time.monotonic()
+              req=urllib.request.Request('http://127.0.0.1:11434/api/chat',data=json.dumps(dict(model='qwen2.5-coder:3b',messages=[dict(role='user',content=prompt)],stream=False,options=dict(temperature=0,num_predict=350))).encode(),headers={'Content-Type':'application/json'})
+              d=json.load(urllib.request.urlopen(req,timeout=120))
+              raw=d['message']['content'].strip()
+              m=re.fullmatch(r'```(?:java)?\s*\n(.*?)\n```',raw,re.S)
+              code=m.group(1) if m else raw
+              with tempfile.TemporaryDirectory() as t:
+                  p=pathlib.Path(t);p.chmod(0o755)
+                  (p/'Candidate.java').write_text(code)
+                  calls=''.join('if(Candidate.classify('+','.join(str(v).lower() for v in c[:-1])+')!='+str(c[-1])+')throw new AssertionError("case '+str(i)+'");' for i,c in enumerate(cases))
+                  (p/'Judge.java').write_text('class Judge { public static void main(String[] a){'+calls+'System.out.println("PASS 9");}}')
+                  q=subprocess.run(['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--user','1000:1000','--memory','512m','--pids-limit','64','--tmpfs','/tmp:rw,exec,size=64m','-v',t+':/src:ro','eclipse-temurin:21-jdk','sh','-c','javac -d /tmp /src/*.java && java -cp /tmp Judge'],capture_output=True,text=True,timeout=45)
+              ok=q.returncode==0 and q.stdout.strip()=='PASS 9'
+              results.append(dict(code=code,sha256=hashlib.sha256(code.encode()).hexdigest(),ok=ok,stdout=q.stdout,stderr=q.stderr,seconds=time.monotonic()-start))
+              pathlib.Path('evidence/result.json').write_text(json.dumps(results,indent=2))
+              if ok: break
+              prompt=spec+'\nPrevious code:\n'+code+'\nFailure:\n'+q.stderr[:1000]+'\nRepair.'
+          print('MAI_RESULT',json.dumps(results))
+          if not ok: raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generic-diagnostic-evidence
+          path: evidence/

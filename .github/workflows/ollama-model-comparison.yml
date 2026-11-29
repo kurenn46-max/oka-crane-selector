@@ -1,0 +1,44 @@
+name: Local model comparison
+on:
+  pull_request:
+    types: [opened, reopened]
+    branches: [main]
+    paths: ['.github/workflows/ollama-model-comparison.yml']
+permissions: {}
+concurrency:
+  group: local-model-comparison
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Compare 3B and 7B
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          bash /tmp/install.sh
+          export OLLAMA_HOST=127.0.0.1:11435 OLLAMA_NUM_PARALLEL=1 OLLAMA_MAX_LOADED_MODELS=1
+          ollama serve >/tmp/ollama.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:11435/api/tags && break; sleep 2; done
+          for model in qwen2.5-coder:3b qwen2.5-coder:7b; do
+            timeout 300 ollama pull "$model"
+            MODEL="$model" python3 - <<'PY'
+          import ast,json,os,urllib.request
+          model=os.environ["MODEL"]
+          tasks=[("For a wind direction display, repair def normalize(deg): return deg % 180 so that integer degrees wrap into 0 through 359. Return only one Python function on one line, no markdown.","def normalize(deg): return deg % 360"),("Write a one-line Python function named opposite(deg) returning the opposite compass direction, normalized to 0 through 359. Return only code.","def opposite(deg): return (deg+180)%360")]
+          for prompt,expected in tasks:
+              data=dict(model=model,prompt=prompt,stream=False,options=dict(temperature=0,num_predict=100,num_ctx=1024))
+              req=urllib.request.Request("http://127.0.0.1:11435/api/generate",data=json.dumps(data).encode(),headers={"Content-Type":"application/json"})
+              with urllib.request.urlopen(req,timeout=180) as r: result=json.load(r)
+              lines=[x.strip() for x in result["response"].splitlines() if x.strip().startswith("def ")]
+              try: passed=len(lines)==1 and ast.dump(ast.parse(lines[0]))==ast.dump(ast.parse(expected))
+              except SyntaxError: passed=False
+              print(json.dumps(dict(model=model,strict_ast_pass=passed,response=result["response"],seconds=result["total_duration"]/1e9,tokens=result.get("eval_count"),eval_ns=result.get("eval_duration"))))
+          PY
+            ollama ps
+            free -m
+            ollama stop "$model"
+            ollama rm "$model"
+          done

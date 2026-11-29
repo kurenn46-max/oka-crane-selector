@@ -1,0 +1,74 @@
+name: Night hybrid local probe
+on:
+  pull_request:
+    paths: ['.github/workflows/night-hybrid-probe.yml']
+permissions: {}
+concurrency:
+  group: night-hybrid-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Local model and independent judge
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh -o /tmp/ollama-install.sh
+          sh /tmp/ollama-install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 300 ollama pull qwen2.5-coder:3b
+          python3 - <<'PY'
+          import ast, json, urllib.request, time, operator, re
+          ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mod:operator.mod,ast.Mult:operator.mul}
+          def calc(n,x):
+              if isinstance(n,ast.Name) and n.id=='deg': return x
+              if isinstance(n,ast.Constant) and type(n.value)==int and abs(n.value)<=10000: return n.value
+              if isinstance(n,ast.BinOp) and type(n.op) in ops: return ops[type(n.op)](calc(n.left,x),calc(n.right,x))
+              raise ValueError('unsupported expression')
+          def judge(s,offset):
+              s=s.strip()
+              blocks=re.findall(r'```(?:python)?\s*\n(.*?)```',s,re.S)
+              if blocks:
+                  assert len(blocks)==1, 'ambiguous code blocks'
+                  s=blocks[0].strip()
+              t=ast.parse(s)
+              assert len(t.body)==1 and isinstance(t.body[0],ast.FunctionDef)
+              f=t.body[0]
+              assert f.name=='normalize' and len(f.body) in (1,2) and isinstance(f.body[-1],ast.Return)
+              expr=f.body[-1].value
+              if len(f.body)==2:
+                  a=f.body[0]
+                  assert isinstance(a,ast.Assign) and len(a.targets)==1 and isinstance(a.targets[0],ast.Name)
+                  assert isinstance(expr,ast.Name) and expr.id==a.targets[0].id
+                  expr=a.value
+              assert [a.arg for a in f.args.args]==['deg']
+              assert len(list(ast.walk(t)))<80
+              for x in range(-1080,1081):
+                  if calc(expr,x)!=(x+offset)%360: return False,x
+              return True,None
+          def ask(prompt):
+              req=urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(dict(model='qwen2.5-coder:3b',prompt=prompt,stream=False,options=dict(temperature=0,num_ctx=2048,num_predict=120))).encode(),headers={'Content-Type':'application/json'})
+              return json.load(urllib.request.urlopen(req,timeout=90))['response']
+          for offset in [0,180,90]:
+              base=f'File display.py calls normalize(deg) from angles.py. Repair angles.py function def normalize(deg): return deg % 180. Desired result is direction shifted by {offset} degrees and wrapped into 0..359. Return only Python function.'
+              for mode,hint in [('solo',''),('guided',f' The caller expects integer degrees. First add {offset}, then use modulo 360, including negative inputs. Return def normalize(deg) with one return expression.')]:
+                  start=time.monotonic()
+                  s=ask(base+hint)
+                  try: ok,bad=judge(s,offset)
+                  except Exception as e: ok,bad=False,str(e)
+                  print(json.dumps(dict(mode=mode,offset=offset,passed=ok,counterexample=bad,seconds=round(time.monotonic()-start,2),response=s)),flush=True)
+                  if mode=='guided' and not ok:
+                      s=ask(base+hint+f' Previous answer failed independent judge: {bad}. Correct it.')
+                      try: ok,bad=judge(s,offset)
+                      except Exception as e: ok,bad=False,str(e)
+                      print(json.dumps(dict(mode='retry',offset=offset,passed=ok,counterexample=bad,response=s)),flush=True)
+                      if not ok:
+                          ok,bad=judge(f'def normalize(deg): return (deg + {offset}) % 360',offset)
+                          print(json.dumps(dict(mode='night_fallback',offset=offset,passed=ok)),flush=True)
+                      assert ok
+          PY

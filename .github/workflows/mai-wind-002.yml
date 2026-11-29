@@ -1,0 +1,86 @@
+name: MAI Wind 002
+on:
+  pull_request:
+    paths:
+      - 'mai/requests/MAI-WIND-002.json'
+      - '.github/workflows/mai-wind-002.yml'
+permissions:
+  contents: read
+concurrency:
+  group: mai-wind-002
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and judge
+        run: |
+          set -eu
+          mkdir -p /tmp/mai002
+          curl -fsSL https://ollama.com/install.sh -o /tmp/mai-install.sh
+          sh /tmp/mai-install.sh
+          export OLLAMA_HOST=127.0.0.1:11435
+          ollama serve >/tmp/mai-ollama.log 2>&1 &
+          sleep 5
+          timeout 300 ollama pull qwen2.5-coder:3b
+          docker pull node:22-alpine
+          python3 - <<'PY'
+          import json,pathlib,urllib.request,time,re,subprocess,os,hashlib
+          root=pathlib.Path('/tmp/mai002')
+          raw=pathlib.Path('mai/requests/MAI-WIND-002.json').read_bytes()
+          req=json.loads(raw)
+          judge="""const {normalizeWindDirection:f}=require('./candidate.cjs');
+          const cases=[[0,0],[-0,0],[360,0],[-360,0],[-90,270],[721,1],[359.5,359.5],[-0.5,359.5],[-1e-15,0],[-Number.MIN_VALUE,0],[1080.25,.25],[-721,359],[Number.MAX_VALUE,Number.MAX_VALUE%360]];
+          const checks=cases.map(([x,y])=>{try{const z=f(x);return typeof z==='number'&&z>=0&&z<360&&Object.is(z,y)}catch{return false}});
+          for(const x of [NaN,Infinity,-Infinity,'90',null,undefined,{},true]){try{f(x);checks.push(false)}catch(e){checks.push(e instanceof TypeError)}}
+          console.log(JSON.stringify(checks));"""
+          (root/'judge.cjs').write_text(judge)
+          def run(file):
+              return subprocess.run(['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','64','--memory','256m','--cpus','1','--user','65534:65534','-v',str(root)+':/work:ro','-w','/work','node:22-alpine','node',file],capture_output=True,text=True,timeout=20)
+          def test(src):
+              (root/'candidate.cjs').write_text(src)
+              try:
+                  p=run('judge.cjs'); a=json.loads(p.stdout)
+                  assert p.returncode==0 and len(a)==21 and all(type(x)==bool for x in a)
+                  return a
+              except Exception:return [False]*21
+          def generate(prompt):
+              t=time.monotonic()
+              payload=dict(model='qwen2.5-coder:3b',prompt=prompt,stream=False,options=dict(temperature=0,num_predict=700))
+              res=json.load(urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:11435/api/generate',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'}),timeout=120))
+              src=res['response'].strip()
+              blocks=re.findall(r'```(?:javascript|js)?\s*\n(.*?)```',src,re.S)
+              return (blocks[0].strip() if len(blocks)==1 else src),time.monotonic()-t
+          baseline="function normalizeWindDirection(x){if(!Number.isFinite(x))throw new TypeError('finite number required');const r=x%360;const n=r<0?r+360:r;return n===360||n===0?0:n;} module.exports={normalizeWindDirection};"
+          t=time.monotonic();base=test(baseline);base_time=time.monotonic()-t
+          (root/'night-baseline.cjs').write_text(baseline)
+          prompt=req['task']+' Return only source code.'
+          attempts=[]
+          for i in range(2):
+              t=time.monotonic();src,gen=generate(prompt);checks=test(src)
+              (root/f'attempt-{i}.cjs').write_text(src)
+              attempts.append(dict(generation_seconds=gen,total_seconds=time.monotonic()-t,checks=checks,passed=sum(checks),source_sha256=hashlib.sha256(src.encode()).hexdigest()))
+              if all(checks):break
+              prompt+='\nRepair failed indices '+str([j for j,v in enumerate(checks) if not v])+'; cases: '+judge+'\nPrevious: '+src[:4000]
+          selected=src if all(checks) else baseline
+          (root/'candidate.cjs').write_text(selected)
+          regression,regtime=generate("Write standalone Node CommonJS regression tests using node:assert/strict and require('./candidate.cjs'). Test tiny negatives, negative zero, invalid types, wrapping. Return only JavaScript. Function contract: "+req['task'])
+          (root/'regression.cjs').write_text(regression)
+          try: regpass=run('regression.cjs').returncode==0
+          except Exception: regpass=False
+          result=dict(id=req['id'],status='passed' if all(checks) and regpass else 'needs_review',model='qwen2.5-coder:3b',model_listing=subprocess.check_output(['ollama','list'],text=True),run_id=os.environ['GITHUB_RUN_ID'],source_sha=os.environ['GITHUB_SHA'],request_sha256=hashlib.sha256(raw).hexdigest(),attempts=attempts,baseline_checks=base,baseline_test_seconds=base_time,baseline_generation_seconds=None,selected_author='MAI' if all(checks) else 'Night fallback',selected_sha256=hashlib.sha256(selected.encode()).hexdigest(),regression_seconds=regtime,regression_exit_success=regpass,regression_sha256=hashlib.sha256(regression.encode()).hexdigest(),host_ram=open('/proc/meminfo').readline().strip(),product_compatibility='unverified',generated_source=src,selected_source=selected,generated_regression=regression,independent_judge=judge)
+          (root/'result.json').write_text(json.dumps(result,indent=2))
+          print('MAI_RESULT '+json.dumps(result),flush=True)
+          if not all(base) or not all(checks) or not regpass:raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MAI-WIND-002-evidence
+          path: /tmp/mai002/
+          retention-days: 7

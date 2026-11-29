@@ -1,0 +1,32 @@
+name: OpenCode synthetic probe
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, reopened]
+    branches: [main]
+    paths: ['.github/workflows/opencode-synthetic-probe.yml']
+permissions: {}
+jobs:
+  probe:
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'experiment/opencode-synthetic-probe'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Isolated CLI and synthetic response
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cd "$work"
+          export HOME="$work/home"
+          mkdir -p "$HOME"
+          version=$(npm view @opencode/cli version)
+          npm install --prefix "$work/cli" "@opencode/cli@$version"
+          cli="$work/cli/node_modules/.bin/opencode"
+          "$cli" --version
+          "$cli" run --help
+          mkdir "$work/project"
+          cd "$work/project"
+          timeout 120 env -i PATH="$PATH" HOME="$HOME" CI=true "$cli" run --model opencode/deepseek-v4.1-flash-free "Reply with exactly NIGHT_PROBE_731. Do not use tools or read files." | tee "$work/response.txt"
+          grep -Fx NIGHT_PROBE_731 "$work/response.txt"
+          echo "Probe passed; run $GITHUB_RUN_ID; version $version"

@@ -1,0 +1,47 @@
+{
+  "id": "MAI-WIND-001",
+  "status": "queued",
+  "requester": "wind-v4 product development (CEO-authorized pilot, submitted by Night)",
+  "task": "Generate pure Python normalize_wind_direction(degrees) returning finite numeric angle in [0,360); reject nonfinite values with ValueError. No dependencies or production edits.",
+  "acceptance": [
+    [
+      0,
+      0
+    ],
+    [
+      360,
+      0
+    ],
+    [
+      -90,
+      270
+    ],
+    [
+      721,
+      1
+    ],
+    [
+      359.5,
+      359.5
+    ],
+    [
+      -0.5,
+      359.5
+    ]
+  ],
+  "required_evidence": [
+    "model identity",
+    "generated source",
+    "independent test results",
+    "elapsed seconds",
+    "run ID",
+    "source SHA",
+    "Night-only comparison"
+  ],
+  "result_path": "mai/results/MAI-WIND-001.json",
+  "limits": {
+    "paid": false,
+    "production_write": false,
+    "max_attempts": 2
+  }
+}

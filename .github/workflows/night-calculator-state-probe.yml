@@ -1,0 +1,70 @@
+name: Night calculator state probe
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/night-calculator-state-probe.yml'
+permissions: {}
+concurrency:
+  group: night-calculator-state-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: github.head_ref == 'experiment/opencode-synthetic-probe'
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ['qwen2.5-coder:3b', 'qwen3.5:4b']
+    runs-on: ubuntu-latest
+    env:
+      MODEL: ${{ matrix.model }}
+    timeout-minutes: 15
+    steps:
+      - run: |
+          curl -fsSL https://ollama.com/install.sh -o /tmp/install.sh
+          bash /tmp/install.sh
+          ollama serve >/tmp/ollama.log 2>&1 &
+          sleep 5
+          timeout 360 ollama pull "$MODEL"
+          docker pull python:3.12-alpine
+          mkdir -p /tmp/night-state
+          python3 - <<'PY'
+          import json,urllib.request,time,re,pathlib,subprocess,os
+          root=pathlib.Path('/tmp/night-state')
+          cases=[('1 2 + 3 =','15'),('0 . 1 + 0 . 2 =','0.3'),('8 / 0 =','Error'),('8 / 0 = 7','7'),('2 + 3 * 4 =','20'),('5 0 %','0.5'),('8 +/-','-8'),('1 2 3 backspace','12'),('9 + AC','0'),('1 . 2 . 3','1.23'),('7 - 9 =','-2')]
+          prompt="Write complete Python class Calculator, constructor no arguments, method press(key), string attribute display initially '0'. Keys digits, decimal point, + - * / = AC % +/- backspace. Sequential left-to-right arithmetic, Decimal for exact decimals, percent divides current value by 100, ignore duplicate decimal, division by zero displays Error and next digit resets. No external packages. No example code or print statements at module level. Return only Python source."
+          subprocess.run(['docker','run','--rm','--network','none','--read-only','--user','65534:65534','-v',str(root)+':/work:ro','-w','/work','python:3.12-alpine','python','-B','-c','import os; assert os.access("/work",os.R_OK); print("SANDBOX_PREFLIGHT_PASS")'],check=True,timeout=15)
+          model=os.environ['MODEL']
+          print('RAM_KIB',open('/proc/meminfo').readline(),flush=True)
+          for attempt in range(2):
+              t=time.monotonic()
+              req=dict(model=model,prompt=prompt,stream=False,options=dict(temperature=0,num_ctx=4096,num_predict=1800))
+              if model.startswith('qwen3.5'):req['think']=False
+              r=json.load(urllib.request.urlopen(urllib.request.Request('http://localhost:11434/api/generate',data=json.dumps(req).encode(),headers={'Content-Type':'application/json'}),timeout=180))
+              s=r.get('response','').strip()
+              m=re.search(r'```(?:python)?\s*(.*?)```',s,re.S)
+              if m:s=m.group(1)
+              print(json.dumps(dict(source_chars=len(s),done_reason=r.get('done_reason'),tokens=r.get('eval_count'))),flush=True)
+              (root/f'attempt-{attempt}.txt').write_text(s)
+              (root/'candidate.py').write_text(s)
+              (root/'candidate.py').chmod(0o644)
+              passed=0; failures=[]
+              for seq,expected in cases:
+                  script="import sys,json,contextlib,io; sink=io.StringIO(); exec('with contextlib.redirect_stdout(sink):\\n from candidate import Calculator\\n c=Calculator()\\n for k in json.loads(sys.argv[1]): c.press(k)'); print(json.dumps(c.display))"
+                  cmd=['docker','run','--rm','--network','none','--read-only','--cap-drop','ALL','--security-opt','no-new-privileges','--pids-limit','32','--memory','128m','--cpus','1','--user','65534:65534','-v',str(root)+':/work:ro','-w','/work','python:3.12-alpine','python','-B','-c',script,json.dumps(seq.split())]
+                  try:
+                      p=subprocess.run(cmd,capture_output=True,text=True,timeout=8)
+                      ok=p.returncode==0 and p.stdout.strip()==json.dumps(expected)
+                      if not ok: print(json.dumps(dict(case=seq,returncode=p.returncode,stdout=p.stdout[:300],stderr=p.stderr[:500])),flush=True)
+                  except subprocess.TimeoutExpired:ok=False
+                  if ok:passed+=1
+                  else:failures.append(seq+' expected '+expected)
+              print(json.dumps(dict(attempt=attempt,passed=passed,total=len(cases),seconds=round(time.monotonic()-t,2),failures=failures)),flush=True)
+              if not failures:break
+              prompt+="\nPrevious candidate failed these independent cases: "+'; '.join(failures)+". Repair and return the entire class.\nPrevious source:\n"+s[:6000]
+          (root/'result.json').write_text(json.dumps(dict(passed=passed,total=len(cases),attempts=attempt+1,failures=failures)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: night-calculator-state-evidence-${{ strategy.job-index }}
+          path: /tmp/night-state/
+          retention-days: 7

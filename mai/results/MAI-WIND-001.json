@@ -1,0 +1,54 @@
+{
+  "id": "MAI-WIND-001",
+  "status": "passed",
+  "model": "qwen2.5-coder:3b",
+  "model_listing": "NAME                ID              SIZE      MODIFIED       \nqwen2.5-coder:3b    f72c60cabf62    1.9 GB    18 seconds ago    \n",
+  "request_sha256": "c6070846c9f294d5cffba8d6664ee0f9e74cd76140b2e80c08d699bc7c34ea5c",
+  "source_sha": "3dc4038faa50b2b67b4a2a01f796debf7b80ba1a",
+  "run_id": "46220069878",
+  "attempts": [
+    {
+      "generation_seconds": 6.282646713999995,
+      "total_seconds": 6.603928979000003,
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "passed": 12,
+      "source_sha256": "4ebc345c7b9541277dbe1e5c1e94579cdfd866c6c904e5981f888bbeff3bfb39"
+    }
+  ],
+  "baseline_checks": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "baseline_test_seconds": 7.018770816,
+  "baseline_generation_seconds": null,
+  "host_ram": "MemTotal:       16366632 kB",
+  "model_peak_ram": null,
+  "agent": "direct Ollama; OpenCode and NIGHT CORE not yet connected",
+  "artifact_id": 15293576348,
+  "head_sha": "03a6ee8b1036f662bb575b54a7980b3a8dfad9b7",
+  "delivery_status": "ready_for_independent_requester_acceptance",
+  "generated_source": "import math\n\ndef normalize_wind_direction(degrees):\n    if not math.isfinite(degrees):\n        raise ValueError(\"Input must be a finite number.\")\n    return degrees % 360"
+}
