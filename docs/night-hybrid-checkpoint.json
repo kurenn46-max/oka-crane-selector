@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "Inspect CORE PR66 and DIRECT PR76 latest handoff; avoid overlapping Codex changes; implement isolated MAI benchmark with separate output and semantic checks, then validate actual CORE-to-MAI round trip when adapter available.",
+  "next": "Validate expanded WIND-002 precision oracle, then compare on distinct synthetic tasks and verify DIRECT GitHub wake round trip using existing integration, no duplicate implementation.",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -129,6 +129,22 @@
       "bounded retries and fallback",
       "duplicate prevention and restart recovery",
       "zero additional cost and no product branch writes"
+    ]
+  },
+  "integration_review": {
+    "status": "recorded_evidence_reviewed_provisional",
+    "repository": "kurenn46-max/night-ai-bridge",
+    "branch": "experiment/night-system-integration",
+    "implementation_commit": "b1ee2c1aeca7946204e6e7ff40a73868f2893c59",
+    "evidence_blob": "40bab57c22af3203cb756413c6ec7959450005e9",
+    "regression_blob": "7cd8833d05133d30b9471243b2f1e9e818ae2914",
+    "regression_passed": 136,
+    "preferred_mode": "three stages provisionally for WIND-002",
+    "limitations": [
+      "file transport only; DIRECT GitHub wake and persistent operation unverified",
+      "single task, deterministic repeated outputs",
+      "specification stage returned code instead of requested specification",
+      "candidate (x % 360 + 360) % 360 loses precision for positive small angles; add independent boundary tests before production adoption"
     ]
   }
 }
