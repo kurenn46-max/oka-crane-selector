@@ -244,7 +244,7 @@ body.mapFocus #areaStatus{display:none}
 <div id="windLayer"></div>
 <div id="rangeCircle" class="circle"></div>
 <div class="center"></div>
-<div class="hint" id="mapForecastHint">地図を移動 → 範囲決定で更新</div>
+<div class="hint" id="mapForecastHint">地図移動後に自動更新・範囲決定も可能</div>
 <div class="zoom"><button type="button" id="mapExpand" aria-label="地図を全画面表示" title="地図拡大">⤢</button><button type="button" id="zoomIn" aria-label="拡大">＋</button><button type="button" id="zoomOut" aria-label="縮小">−</button></div>
 <div class="attrib">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
 </div>
@@ -433,6 +433,7 @@ function updateAreaControls(){
   $("areaRadius").disabled=areaMode==="screen";
 }
 function markAreaDirty(){
+  clearTimeout(autoAreaTimer);autoAreaTimer=null;
   areaDirty=true;
   windSamplesStale=true;
   invalidateLiveRequests();
@@ -463,7 +464,11 @@ function markAreaDirty(){
 let windSamples=[];
 let windSamplesStale=false;
 let currentSea={wind:null,gust:null,wave:null,period:null,updatedAt:null};
-let drag=null, loading=false, refreshTimer=null,mapRenderRaf=null;
+let drag=null, loading=false, refreshTimer=null,mapRenderRaf=null,autoAreaTimer=null;
+function scheduleAreaRefresh(){
+  clearTimeout(autoAreaTimer);
+  autoAreaTimer=setTimeout(()=>{autoAreaTimer=null;if(areaDirty&&!drag)applyArea();},800);
+}
 let dataRequestSeq=0,forecastRequestSeq=0,tideRequestSeq=0,locationRequestSeq=0;
 let forecastRows=[], forecastWave=null, forecastRange=24, forecastIndex=null, forecastLoading=false;
 let selectedForecastTime=null;
@@ -2322,7 +2327,7 @@ function renderMap(){
 
 function renderWindMarkers(){
   const layer=$("windLayer");layer.replaceChildren();
-  $("mapForecastHint").textContent=(areaDirty||windSamplesStale)&&windSamples.length?"前回取得の予報・範囲決定で更新":"地図を移動 → 範囲決定で更新";
+  $("mapForecastHint").textContent=(areaDirty||windSamplesStale)&&windSamples.length?"前回取得の予報・範囲決定で更新":"地図移動後に自動更新・範囲決定も可能";
   const wrap=$("mapWrap"),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
   const cp=project(center.lat,center.lng,zoom),stride=modelInfo().localTerrain?localRenderStride():1;
   const occupied=[];
@@ -2838,8 +2843,8 @@ function endDrag(e){
     tideData=null;
     $("place").textContent="地図で選択した地点　("+rangeLabel()+")";
     renderMap();
-    markAreaDirty();
-  }
+    markAreaDirty();scheduleAreaRefresh();
+  }else if(areaDirty&&autoAreaTimer===null){scheduleAreaRefresh();}
 }
 map.addEventListener("pointerup",endDrag);
 map.addEventListener("pointercancel",endDrag);
@@ -2858,7 +2863,7 @@ $("zoomIn").addEventListener("click",()=>{
   invalidateForecast(!!selectedForecastTime);
   closeForecastPanel();
   renderMap();
-  markAreaDirty();
+  markAreaDirty();scheduleAreaRefresh();
 });
 $("zoomOut").addEventListener("click",()=>{
   invalidateLiveRequests();
@@ -2866,7 +2871,7 @@ $("zoomOut").addEventListener("click",()=>{
   invalidateForecast(!!selectedForecastTime);
   closeForecastPanel();
   renderMap();
-  markAreaDirty();
+  markAreaDirty();scheduleAreaRefresh();
 });
 $("precisionBtn").addEventListener("click",activatePrecisionSurface);
 $("learnBtn").addEventListener("click",openLearningPanel);
@@ -3024,15 +3029,17 @@ document.addEventListener("visibilitychange",()=>{
 $("areaMode").value=areaMode;$("areaRadius").value=areaRadius;
 $("areaMode").addEventListener("change",()=>{areaMode=$("areaMode").value;markAreaDirty();renderMap();});
 $("areaRadius").addEventListener("change",()=>{areaRadius=Math.max(1,Math.min(30,Number($("areaRadius").value)||5));$("areaRadius").value=areaRadius;markAreaDirty();renderMap();});
-$("areaApply").addEventListener("click",()=>{
+function applyArea(){
+  clearTimeout(autoAreaTimer);autoAreaTimer=null;
   if(!areaDirty)return;
   areaDirty=false;
   updateAreaControls();
   saveView();
   if(selectedForecastTime)refreshSelectedForecast();
   else refreshData();
-});
-window.addEventListener("pagehide",saveView);
+}
+$("areaApply").addEventListener("click",applyArea);
+window.addEventListener("pagehide",()=>{clearTimeout(autoAreaTimer);saveView();});
 updateModelUI();
 updateCompareButton();
 updateAreaControls();

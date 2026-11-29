@@ -44,7 +44,7 @@ public final class SurfaceWindDeviceTest {
     public void restoresDirtyAreaAndRequiresConfirmation() throws Exception {
         try (var scenario = ActivityScenario.launch(MainActivity.class)) {
             awaitPage(scenario);
-            evaluate(scenario, "document.querySelector('#zoomIn').click()");
+            evaluate(scenario, "document.querySelector('#areaMode').value='screen'; document.querySelector('#areaMode').dispatchEvent(new Event('change'))");
             awaitTrue(scenario, "!document.querySelector('#areaApply').disabled");
             assertEquals("\"-- m/s\"", evaluate(scenario, "document.querySelector('#wind').textContent"));
             evaluate(scenario, "document.querySelector('#forecastBtn').click()");
@@ -60,6 +60,15 @@ public final class SurfaceWindDeviceTest {
             awaitTrue(scenario, "document.querySelector('#areaApply').disabled");
             assertEquals("false", evaluate(scenario,
                     "JSON.parse(localStorage.getItem('okaWindV4View')).dirty"));
+        }
+    }
+
+    @Test
+    public void zoomAutomaticallyConfirmsArea() throws Exception {
+        try (var scenario = ActivityScenario.launch(MainActivity.class)) {
+            awaitPage(scenario);
+            evaluate(scenario, "document.querySelector('#zoomIn').click()");
+            awaitTrue(scenario, "document.querySelector('#areaApply').disabled && JSON.parse(localStorage.getItem('okaWindV4View')).dirty===false");
         }
     }
 

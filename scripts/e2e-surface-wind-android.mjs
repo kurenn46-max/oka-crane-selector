@@ -114,9 +114,9 @@ try {
   const positions = await markers.evaluateAll(nodes => nodes.map(n => [parseFloat(n.style.left),parseFloat(n.style.top)]));
   for(let i=0;i<positions.length;i++)for(let j=0;j<i;j++)
     assert.ok(Math.abs(positions[i][0]-positions[j][0])>=100 || Math.abs(positions[i][1]-positions[j][1])>=64);
-  await page.locator("#areaApply").click();
   await hasStatus("✅");
-  console.log("PASS: pan and zoom preserve acquired markers without requests or overlapping labels");
+  assert.ok(await page.locator("#areaApply").isDisabled());
+  console.log("PASS: pan and zoom retain markers and automatically refresh after navigation");
 
   // Retained samples must stay stale until a matching successful refresh.
   // Expire the provider's 30-minute in-memory cache without changing production behavior.
@@ -128,7 +128,6 @@ try {
   pending = new Promise(resolve => { releaseFreshness = resolve; });
   const freshnessRequest = page.waitForRequest(r => r.url() === "https://api.dynamical.org/v1/forecasts" && r.method() === "POST");
   try {
-    await page.locator("#areaApply").click();
     await freshnessRequest;
     assert.ok(await markers.count() > 0);
     assert.equal(await markers.first().evaluate(n=>n.style.opacity), "0.65");
@@ -149,6 +148,7 @@ try {
   await page.reload({waitUntil:"domcontentloaded"});
   await requested;
   await page.locator("#zoomIn").click();
+  await page.locator("#areaMode").selectOption("screen");
   await hasStatus("範囲決定を押してください");
   release();
   pending = null;
@@ -181,6 +181,7 @@ try {
   assert.equal(seenProducts.size,3);
   console.log("PASS: three model forecasts are compared at the same time");
 
+  await page.locator("#areaMode").selectOption("circle");
   await page.locator("#areaRadius").fill("3");
   await page.locator("#areaRadius").press("Tab");
   await page.locator("#areaApply").click();
