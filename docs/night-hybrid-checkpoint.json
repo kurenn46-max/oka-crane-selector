@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "Implement isolated A/B/C comparison using WIND-002 fixed judge: single prompt vs three stages vs five stages; record raw output, syntax, stdout contamination, semantic tests, total time and intervention. No product writes or paid services.",
+  "next": "Inspect CORE PR66 and DIRECT PR76 latest handoff; avoid overlapping Codex changes; implement isolated MAI benchmark with separate output and semantic checks, then validate actual CORE-to-MAI round trip when adapter available.",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -116,5 +116,19 @@
     "mai_owner": "Night research",
     "scope": "MAI isolated benchmark and output validation only; reuse CORE/DIRECT interfaces after verified handoff",
     "acceptance": "actual run ID, pinned SHA, independent test results, no duplicate orchestration"
+  },
+  "research_priority": {
+    "rank": 1,
+    "mission": "NIGHT CORE integration and MAI performance improvement",
+    "request_desk": "separate chat, operator confirmed opened",
+    "coordination": "Codex owns integration implementation; research owns interface acceptance and isolated performance benchmarks; inspect latest handoff before changes",
+    "gates": [
+      "CORE request to MAI actual execution and receipt with matching IDs and hashes",
+      "independent semantic and output-format checks",
+      "single vs three vs five stage measured comparison",
+      "bounded retries and fallback",
+      "duplicate prevention and restart recovery",
+      "zero additional cost and no product branch writes"
+    ]
   }
 }
