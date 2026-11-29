@@ -65,5 +65,5 @@ stage=instrumentation
 timeout 7m adb shell am instrument -w -r \
   jp.oka.surfacewind.forecastqa.test/androidx.test.runner.AndroidJUnitRunner \
   2>&1 | tee qa-evidence/android-tests.log
-grep -Eq '^OK \(3 tests\)[[:space:]]*$' qa-evidence/android-tests.log
-echo "::notice title=Android 16 instrumentation::All 3 device tests passed."
+grep -Eq '^OK \(4 tests\)[[:space:]]*$' qa-evidence/android-tests.log
+echo "::notice title=Android 16 instrumentation::All 4 device tests passed."
