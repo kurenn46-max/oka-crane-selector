@@ -119,6 +119,9 @@ try {
   console.log("PASS: pan and zoom preserve acquired markers without requests or overlapping labels");
 
   // Retained samples must stay stale until a matching successful refresh.
+  // Expire the provider's 30-minute in-memory cache without changing production behavior.
+  // A zoom alone can reuse all snapped grid cells and issue no HTTP request.
+  await page.clock.setFixedTime(new Date(Date.now() + 31 * 60000));
   await page.locator("#zoomOut").click();
   await hasStatus("地図は前回取得データ");
   let releaseFreshness;
@@ -136,6 +139,7 @@ try {
   }
   await hasStatus("✅");
   assert.equal(await markers.first().evaluate(n=>n.style.opacity), "");
+  await page.clock.setFixedTime(new Date());
   console.log("PASS: retained samples stay stale until successful refresh");
 
   // Move while a current-area request is in flight.
