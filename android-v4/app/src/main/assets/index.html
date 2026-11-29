@@ -244,7 +244,7 @@ body.mapFocus #areaStatus{display:none}
 <div id="windLayer"></div>
 <div id="rangeCircle" class="circle"></div>
 <div class="center"></div>
-<div class="hint">地図を移動 → 範囲決定で更新</div>
+<div class="hint" id="mapForecastHint">地図を移動 → 範囲決定で更新</div>
 <div class="zoom"><button type="button" id="mapExpand" aria-label="地図を全画面表示" title="地図拡大">⤢</button><button type="button" id="zoomIn" aria-label="拡大">＋</button><button type="button" id="zoomOut" aria-label="縮小">−</button></div>
 <div class="attrib">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></div>
 </div>
@@ -2320,10 +2320,11 @@ function renderMap(){
 
 function renderWindMarkers(){
   const layer=$("windLayer");layer.replaceChildren();
+  $("mapForecastHint").textContent=areaDirty&&windSamples.length?"前回取得の予報・範囲決定で更新":"地図を移動 → 範囲決定で更新";
   const wrap=$("mapWrap"),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
   const cp=project(center.lat,center.lng,zoom),stride=modelInfo().localTerrain?localRenderStride():1;
   const occupied=[];
-  windSamples.forEach(x=>{
+  [...windSamples].sort((a,b)=>Number(!!b.isCenter)-Number(!!a.isCenter)).forEach(x=>{
     if(!Number.isFinite(x.speed)||!Number.isFinite(x.dir))return;
     if(modelInfo().localTerrain&&!x.isCenter&&Number.isFinite(x.gx)&&Number.isFinite(x.gy)){
       if((Math.abs(x.gx)%stride)!==0||(Math.abs(x.gy)%stride)!==0)return;
@@ -2333,6 +2334,7 @@ function renderWindMarkers(){
     if(occupied.some(q=>Math.abs(q.x-sx)<100&&Math.abs(q.y-sy)<64))return;
     occupied.push({x:sx,y:sy});
     const el=document.createElement("div");el.className="marker"+(x.compareLevel?(" "+x.compareLevel):"");
+    if(areaDirty){el.style.opacity="0.65";el.title="前回取得した予報・範囲決定で更新";}
     el.style.left=sx+"px";el.style.top=sy+"px";
     const to=(x.dir+180)%360,prefix=x.estimated?"≈":"";
     el.innerHTML='<div class="arrow" style="transform:rotate('+to+'deg)">↑</div><div class="tag">'+prefix+x.speed.toFixed(1)+' m/s</div>';
