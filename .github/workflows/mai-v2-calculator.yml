@@ -1,0 +1,56 @@
+name: MAI V2 calculator real model
+on:
+  pull_request:
+    paths: ['.github/workflows/mai-v2-calculator.yml']
+permissions:
+  contents: read
+concurrency:
+  group: mai-v2-calculator
+  cancel-in-progress: false
+jobs:
+  real-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch pinned CORE integration
+        run: |
+          git clone --no-checkout https://github.com/kurenn46-max/night-ai-bridge.git /tmp/core
+          git -C /tmp/core checkout 302fb54fcb8e65d2a8da7dc77dbdfcb11fe7d132
+          cp -r /tmp/core/nightcore ./nightcore-mai
+      - name: Prepare model and isolated judge
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:11434/api/tags && break; sleep 2; done
+          ollama pull qwen2.5-coder:3b
+          ollama show qwen2.5-coder:3b
+          docker pull node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+      - name: Execute CORE mailbox and independent calculator judge
+        run: |
+          mkdir -p evidence
+          python3 -m py_compile nightcore-mai/mai_bridge.py
+          PYTHONPATH=nightcore-mai python3 - <<'PY'
+          import json, pathlib, mai_bridge as m
+          from urllib.request import Request, urlopen
+          def engine(prompt,budget):
+              body=json.dumps({"model":"qwen2.5-coder:3b","messages":[{"role":"user","content":prompt}],"stream":False,"options":{"temperature":0,"num_predict":budget,"num_ctx":4096}}).encode()
+              with urlopen(Request("http://127.0.0.1:11434/api/chat",data=body,headers={"Content-Type":"application/json"}),timeout=150) as response:
+                  data=json.load(response)
+              return data["message"]["content"], {"prompt_eval_count":data.get("prompt_eval_count"),"eval_count":data.get("eval_count")}
+          root=pathlib.Path("evidence/mailbox").resolve()
+          for mode in ("simple","moderate","complex"):
+              eid=m.submit(root,"research",mode,"MAI-CALC-001")
+              result=m.work(root,eid,engine=engine)
+              collected=m.collect(root,eid)
+              assert result==collected and collected["execution_id"]==eid
+              pathlib.Path("evidence",mode+".json").write_text(json.dumps(collected,ensure_ascii=False,indent=2))
+              print("MAI_RESULT",mode,json.dumps({"execution_id":eid,"status":collected["result"]["status"],"candidates":[{"passed":c["passed"],"case_count":c["case_count"]} for c in collected["result"]["candidates"]]}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mai-v2-calculator-evidence
+          path: evidence/
