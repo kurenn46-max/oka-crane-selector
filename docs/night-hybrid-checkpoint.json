@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "Prioritize MAI-WIND-001 cross-team pilot before further calculator experiments; avoid duplicate runs.",
+  "next": "Recover actual MAI_RESULT from job 141221875254; save evidence, inspect generated regression and product compatibility; do not relaunch active run.",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -89,9 +89,17 @@
   },
   "mai_pilot": {
     "id": "MAI-WIND-001",
-    "status": "queued",
+    "status": "requester_accepted_with_boundary_defect",
     "request": "mai/requests/MAI-WIND-001.json",
     "protocol": "mai/README.md",
     "next": "Implement bounded local model worker and independent acceptance test; recover actual generated code and compare Night baseline; product chat independently accepts."
+  },
+  "mai_wind_002": {
+    "status": "running",
+    "run_id": 46223061004,
+    "head_sha": "5fdb93765437d3f7615736426647fd89aa1db3ce",
+    "request": "mai/requests/MAI-WIND-002.json",
+    "result": "mai/results/MAI-WIND-002.json",
+    "next": "Recover actual MAI_RESULT from job 141221875254; save evidence, inspect generated regression and product compatibility; do not relaunch active run."
   }
 }
