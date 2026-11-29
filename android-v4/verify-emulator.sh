@@ -67,3 +67,24 @@ timeout 7m adb shell am instrument -w -r \
   2>&1 | tee qa-evidence/android-tests.log
 grep -Eq '^OK \(4 tests\)[[:space:]]*$' qa-evidence/android-tests.log
 echo "::notice title=Android 16 instrumentation::All 4 device tests passed."
+
+
+# Disposable signing key: never included in evidence or artifacts.
+stage=release-signing-smoke
+(
+  set -euo pipefail
+  umask 077
+  work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/wind-sign.XXXXXX")
+  trap 'rm -rf -- "$work"' EXIT
+  export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+  candidate=android-v4/app/build/outputs/apk/release/app-release-unsigned.apk
+  expected=$(awk -v p="$candidate" '$2==p {print $1}' qa-evidence/SHA256SUMS)
+  keytool -genkeypair -keystore "$work/test.p12" -storetype PKCS12 -storepass test-only-123 -keypass test-only-123 -alias smoke -keyalg RSA -keysize 2048 -validity 2 -dname CN=DisposableSmokeTest
+  # Supply only the disposable password via stdin; no owner key involved.
+  printf '%s\n' test-only-123 | bash v4-checkpoints/release-tools/sign.sh "$candidate" "$expected" "$work/test.p12" smoke "$work/signed.apk"
+  adb install --no-streaming "$work/signed.apk"
+  adb shell am start -W -n jp.oka.surfacewind/.MainActivity
+  adb shell pidof jp.oka.surfacewind
+  adb uninstall jp.oka.surfacewind
+  echo 'Disposable release signing, verification, install and launch passed'
+) 2>&1 | tee qa-evidence/release-signing-smoke.log

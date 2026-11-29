@@ -1,0 +1,1 @@
+Disposable key smoke test in existing public standard runner. Key and signed test APK live only in temporary directory, removed by EXIT trap, never uploaded. Evidence log only. Production signing and API terms remain open. Actual CI result pending.
