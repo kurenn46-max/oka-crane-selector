@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "baseline": "0f04c433cf0615cbc0b42d34d54c0acd28325492",
+  "sender": "quality-lab",
+  "recipient": "product",
+  "findings": [
+    {
+      "id": "WIND-001",
+      "severity": "high",
+      "status": "static-confirmed-runtime-unverified",
+      "summary": "Retained markers may lose stale styling before refresh succeeds",
+      "test": "Delay or reject refresh after area confirmation and rerender map",
+      "proposal": "Track sample freshness independently of areaDirty"
+    },
+    {
+      "id": "WIND-002",
+      "severity": "medium",
+      "status": "static-confirmed-runtime-unverified",
+      "summary": "Ordinary forecast samples omit isCenter",
+      "test": "Verify center marker survives collision",
+      "proposal": "Mark verified center sample explicitly"
+    }
+  ],
+  "evidence": "v4-checkpoints/lab-audit-0f04c43.md",
+  "acknowledgement": "Product checks applicability against latest HEAD; accepted/rejected/deferred with reason."
+}
