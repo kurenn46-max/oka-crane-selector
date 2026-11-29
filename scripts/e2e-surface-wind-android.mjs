@@ -97,6 +97,8 @@ try {
   await page.locator("#zoomOut").click();
   await hasStatus("地図は前回取得データ");
   assert.ok(await markers.count() > 0);
+  assert.match(await page.locator("#mapForecastHint").textContent(), /前回取得/);
+  assert.equal(await markers.first().evaluate(n=>n.style.opacity), "0.65");
   await page.locator("#zoomIn").click();
   assert.ok(await markers.count() > 0);
   const mapBox = await page.locator("#mapWrap").boundingBox();
