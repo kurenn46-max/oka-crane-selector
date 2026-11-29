@@ -11,7 +11,7 @@
       "qwen3.5:9b": "cancelled"
     }
   },
-  "next": "MAI-CALC-001: inspect integrated mai_bridge.py profile contract; extend isolated adapter to calculator with independent state oracle, then execute real model via CORE and build/test Android APK. No claim of completion until evidence.",
+  "next": "Recover run 46232128127 jobs/logs/artifacts; do not duplicate. Verify actual model output, receipt and SHA, compare simple/moderate/complex, repair failures and run regression; APK remains pending.",
   "protocol": [
     "Read latest branch HEAD and this checkpoint before each manual or scheduled turn",
     "Check active CI and avoid duplicate task launch",
@@ -176,6 +176,9 @@
       "isolated branch",
       "reuse integration adapter; do not claim WIND profile supports calculator"
     ],
-    "status": "queued_adapter_extension_required"
-  }
+    "status": "real_model_ci_started",
+    "run_id": 46232128127,
+    "core_sha": "302fb54fcb8e65d2a8da7dc77dbdfcb11fe7d132"
+  },
+  "one_click": "docs/night-one-click.md"
 }
