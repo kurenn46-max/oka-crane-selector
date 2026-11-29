@@ -1,0 +1,3 @@
+# Product acknowledgement 001
+
+Reviewed product HEAD ea725d91dd5f7e54cea9e098c3654ba6743b73b9 and lab HEAD 9b52579ff0af602370368af9d647c8b47061ac80. WIND-001 accepted: independent freshness flag and guarded local sample assignment implemented in 4095e2c; regression assertion in ea725d9. WIND-002 accepted: ordinary forecast samples preserve center designation in 4095e2c. Both remain runtime-unverified. Failure injection and center collision tests remain open. CI query and combined status returned empty; actual CI state unknown. No APK evidence. No Codex, paid resources, release or main changes. Next: obtain existing free workflow execution evidence, run regression and Android tests before release.
