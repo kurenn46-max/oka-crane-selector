@@ -70,6 +70,38 @@ jobs:
               rec["seconds"]=time.monotonic()-start;rec["human_interventions"]=0;out["modes"].append(rec)
               (root/"result.json").write_text(json.dumps(out,ensure_ascii=False,indent=2))
               print("MAI_RESULT",json.dumps(rec,ensure_ascii=False),flush=True)
+          # Night-owned state machine; MAI owns four independently generated helpers.
+          parts=[
+            ("arithmetic","function arithmetic(a,b,op): return numeric +,-,*,/ result; division by zero returns NaN. JavaScript function declaration only."),
+            ("percent","function percent(a,b,op): return a*b/100 for + or -, otherwise b/100. JavaScript function declaration only."),
+            ("format","function format(n): return Error for nonfinite, otherwise String(Number(n.toPrecision(12))). JavaScript function declaration only."),
+            ("digit","function digit(s,k): append digit or decimal to string s; ignore repeated decimal, replace initial zero on digit. JavaScript function declaration only.")
+          ]
+          skeleton="""function calculate(keys){
+            let s='0',a=0,op='',fresh=true,err=false;
+            for(const k of keys){
+              if(k==='AC'){s='0';a=0;op='';fresh=true;err=false;continue;}
+              if(/^\\d$/.test(k)||k==='.'){if(err){s='0';a=0;op='';err=false;fresh=true;}if(fresh){s='0';fresh=false;}s=digit(s,k);continue;}
+              if(err)continue;
+              if(k==='±'){s=String(-Number(s));continue;}
+              if(k==='⌫'){s=s.slice(0,-1)||'0';continue;}
+              if(k==='%'){s=format(percent(a,Number(s),op));continue;}
+              if(['+','-','*','/','='].includes(k)){
+                if(op&&!fresh){s=format(arithmetic(a,Number(s),op));if(s==='Error'){err=true;continue;}}
+                a=Number(s);op=k==='='?'':k;fresh=true;
+              }
+            }return err?'Error':format(Number(s));
+          }module.exports={calculate};"""
+          rec={"mode":"night-designed-parts","calls":[],"attempts":[],"night_owned":"state machine and interfaces","human_interventions":0}
+          start=time.monotonic();codes=[]
+          for name,prompt in parts:
+              d=call("Return only complete JavaScript source, no markdown or explanation. "+prompt,800);d["stage"]=name;rec["calls"].append(d)
+              raw=d["raw"].strip();m=re.fullmatch(r"```(?:javascript|js)?\s*\n(.*?)\n```",raw,re.S)
+              codes.append(m.group(1) if m else raw)
+          rec["attempts"].append(judge("\n".join(codes+[skeleton])))
+          rec["seconds"]=time.monotonic()-start;out["modes"].append(rec)
+          (root/"result.json").write_text(json.dumps(out,ensure_ascii=False,indent=2))
+          print("MAI_RESULT",json.dumps(rec,ensure_ascii=False),flush=True)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
