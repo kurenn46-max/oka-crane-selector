@@ -2988,8 +2988,8 @@ const CRANES = [
     "direction": "360",
     "outriggerWidthM": 7.4,
     "source": {
-      "title": "TADANO GR-500N-1 公式仕様書",
-      "url": "https://www.tadano.co.jp/products/upload/docs/GR-500N-1-00101_00102.pdf",
+      "title": "タダノ公式・仕様書検索（GR-500N-1 と入力）",
+      "url": "https://globaldataservice.tadano.com/service/data/list/",
       "page": "定格総荷重表 p.2 / 注意事項 p.4"
     },
     "charts": [
@@ -3597,8 +3597,8 @@ const CRANES = [
     "direction": "360",
     "outriggerWidthM": 7.6,
     "source": {
-      "title": "TADANO GR-600N (III) 公式仕様書",
-      "url": "https://www.tadano.co.jp/products/upload/docs/GR-600N-3-00101_20181218.pdf",
+      "title": "タダノ公式・仕様書検索（GR-600N-3 と入力）",
+      "url": "https://globaldataservice.tadano.com/service/data/list/",
       "page": "定格総荷重表 p.2 / 注意事項 p.5"
     },
     "charts": [
@@ -4345,8 +4345,8 @@ const CRANES = [
     "direction": "360",
     "outriggerWidthM": 7.6,
     "source": {
-      "title": "TADANO GR-700N (I) 公式仕様書",
-      "url": "https://www.tadano.co.jp/products/upload/docs/GR-700N-1-00101.pdf",
+      "title": "タダノ公式・仕様書検索（GR-700N-1 と入力）",
+      "url": "https://globaldataservice.tadano.com/service/data/list/",
       "page": "定格総荷重表 p.2 / 注意事項 p.6"
     },
     "charts": [
@@ -4998,8 +4998,8 @@ const CRANES = [
     "direction": "360",
     "outriggerWidthM": 7.8,
     "source": {
-      "title": "TADANO GR-1000N-1 公式仕様書",
-      "url": "https://www.tadano.co.jp/products/upload/docs/GR-1000N-1_spec_20190919-2.pdf",
+      "title": "タダノ公式・仕様書検索（GR-1000N-1 と入力）",
+      "url": "https://globaldataservice.tadano.com/service/data/list/",
       "page": "定格総荷重表 p.2（CW4.0t・最大張出7.8m・360°）"
     },
     "charts": [
