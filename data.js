@@ -925,8 +925,8 @@ const CRANES = [
     "direction": "360",
     "outriggerWidthM": 5.2,
     "source": {
-      "title": "TADANO GR-160N (III) 公式仕様書",
-      "url": "https://www.tadano.co.jp/products/upload/docs/GR-160N-3-201_202.pdf",
+      "title": "タダノ公式・仕様書検索（GR-160N-3 と入力）",
+      "url": "https://globaldataservice.tadano.com/service/data/list/",
       "page": "定格総荷重表 p.2 / 注意事項 p.4"
     },
     "charts": [
