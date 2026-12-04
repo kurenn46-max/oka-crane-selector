@@ -1,0 +1,1576 @@
+<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827"><title>OKA CRANE REACH V2.2 独立試験版</title><style>:root{font-family:system-ui,-apple-system,"Noto Sans JP","Yu Gothic",sans-serif;color:#111827;background:#eef1f5;--blue:#0f62fe;--red:#ef312f;--green:#22c55e;--violet:#7c3aed;--muted:#667085}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#eef1f5;color:#111827}button,input{font:inherit}.appbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:rgba(17,24,39,.96);color:white;box-shadow:0 2px 14px #0003}.eyebrow{font-size:11px;letter-spacing:.08em;color:#9cc4ff;font-weight:800}.appbar h1{font-size:21px;line-height:1.1;margin:2px 0}.appbar h1 span{font-size:12px;color:#9cc4ff}.appbar p{margin:0;color:#c8d1df;font-size:12px}.ghost{border:1px solid #ffffff38;background:#ffffff10;color:white;border-radius:10px;padding:8px 12px;font-weight:700}main{max-width:980px;margin:auto;padding:12px}.panel{background:white;border:1px solid #dde2e9;border-radius:16px;box-shadow:0 3px 14px #1118270b}.controls{padding:14px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field-grid label>span,.mode-title{display:block;font-size:13px;font-weight:800;margin-bottom:6px}.field-grid small{font-weight:500;color:var(--muted)}.number{display:flex;align-items:center;border:1px solid #cfd5de;border-radius:12px;background:#f8fafc;overflow:hidden}.number:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px #0f62fe18}.number input{width:100%;border:0;outline:0;background:transparent;padding:12px 10px;font-size:20px;font-weight:800}.number b{padding:0 12px;color:#475467}.mode-wrap{margin-top:14px}.segmented{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.mode{border:1px solid #d0d5dd;background:#f8fafc;border-radius:11px;padding:9px 5px;font-weight:800;color:#344054;line-height:1.15}.mode small{font-size:11px;color:#667085}.mode.active{background:#111827;border-color:#111827;color:white}.mode.active small{color:#cbd5e1}.result-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.result{background:white;border:1px solid #dde2e9;border-radius:14px;padding:10px;text-align:center}.result span{display:block;color:#667085;font-size:11px;font-weight:700}.result strong{font-size:25px}.result em{font-style:normal;font-size:12px;font-weight:700;margin-left:2px;color:#667085}.primary-result{border-color:#91b8ff;background:#f3f7ff}.primary-result strong{color:#0b55cf}.share-panel{margin:10px 0;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px}.share-panel h2{font-size:15px;margin:0 0 2px}.share-panel p{margin:0;font-size:11px;color:#667085}.save-btn{border:0;background:#0f62fe;color:#fff;border-radius:12px;padding:12px 16px;font-weight:800;white-space:nowrap;box-shadow:0 3px 12px #0f62fe35}.save-btn:disabled{opacity:.45}.warning,.notice{margin:8px 0;padding:11px 13px;border-radius:12px;font-size:13px;font-weight:700}.warning{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}.notice{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}.hidden{display:none}.chart-panel{overflow:hidden}.chart-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:12px 13px;border-bottom:1px solid #e5e7eb}.chart-head h2,.note h2{font-size:15px;margin:0 0 2px}.chart-head p{font-size:11px;color:#667085;margin:0}.legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px 9px;font-size:10px;color:#475467}.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:3px}.red{background:var(--red)}.green{background:var(--green)}.violet{background:var(--violet)}.chart-scroll{overflow:auto;background:#fff;-webkit-overflow-scrolling:touch}.chart-stage{position:relative;width:max(100%,680px);aspect-ratio:505/704;background:white}.chart-stage img,.chart-stage svg{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none}.chart-stage svg{pointer-events:none}.note{margin-top:10px;padding:13px}.note p{margin:5px 0;color:#475467;font-size:12px;line-height:1.55}.overlay-label{font:700 8px system-ui,-apple-system,"Noto Sans JP",sans-serif;paint-order:stroke;stroke:white;stroke-width:2.4px;stroke-linejoin:round}.overlay-dim{font:800 8.5px system-ui,-apple-system,"Noto Sans JP",sans-serif;paint-order:stroke;stroke:white;stroke-width:2.8px;stroke-linejoin:round}
+@media(max-width:640px){main{padding:9px}.result-grid{grid-template-columns:1fr 1fr}.chart-head{display:block}.legend{justify-content:flex-start;margin-top:8px}.chart-stage{width:760px}.share-panel{align-items:stretch;flex-direction:column}.save-btn{width:100%}.appbar{padding-top:max(11px,env(safe-area-inset-top))}}
+
+.safety,.warning-row{padding:10px 12px;background:#fff4e8;color:#842d14;border-radius:12px;margin:0 0 9px;font-weight:700}
+.modelbar{margin-top:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px} 
+button,select,input{min-height:44px}
+.modelbar button:where([aria-pressed=true]){color:white;background:#27374b}
+button#m-r12[aria-pressed=true]{background:#a92624}button#m-r16[aria-pressed=true]{background:#174bb6}button#m-f[aria-pressed=true]{background:#176d46}
+#chart{display:block;width:100%;height:auto;background:#fff;border:1px solid #dee2e8;border-radius:12px;margin:6px 0}
+.selectors,.results{display:grid;gap:7px;margin-top:8px}.selectors label,#capacity label{font-weight:700;display:block;min-width:0}.selectors select,#capacity select,.source-list a{display:block;width:100%;min-width:0}
+select{border:1px solid #c6cdd7;border-radius:8px;background:white;color:#142234;padding:6px 8px;font:inherit}
+.results article{border:1px solid #dce0e7;border-inline-start:5px solid var(--accent);padding:8px;border-radius:8px}
+.results p,.results h3{margin:0 0 4px}.results .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;font-size:.87rem}
+#expand{padding:6px 12px;min-height:44px;background:#192b41;color:white;border-radius:8px;width:100%;font-weight:750}
+#capacity>p,#capacity-controls p,#cap-result p,.selectors p{margin:8px 0}
+#capacity-controls{margin-top:10px}#confirmed{vertical-align:middle;min-height:44px;margin-right:8px}#cap-result{padding:8px;background:#f2f5fa;border-radius:8px}
+.legend{display:flex;flex-wrap:wrap;column-gap:12px;row-gap:5px}.legend span{color:#142234}
+[hidden]{display:none!important} #notice:empty{display:none}
+a{overflow-wrap:anywhere}.chart-panel{height:auto}.appbar button{flex-shrink:0}.chart-head h2{margin:0}
+@media(min-width:520px){.modelbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cap-tabs{margin:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.6fr);gap:6px}
+.cap-tabs button{padding:6px 3px;background:#eef2f8;color:#192b41;border:1px solid #ccd5e0;font-weight:750}
+#c-r12[aria-pressed=true]{background:#a92624;color:white}#c-r16[aria-pressed=true]{background:#174bb6;color:white}#c-f[aria-pressed=true]{background:#176d46;color:white}
+#capacity-spec{font-size:.9rem;font-weight:700;margin-bottom:7px}
+#quick-result{padding:10px;background:#f2f5fa;border-radius:8px}
+#quick-result p{margin:4px 0}
+.quick-weight{font-size:2rem;line-height:1.2}
+.table-neighbors{border-top:1px solid #c8d3e1;margin:8px 0;padding-top:7px;font-size:.87rem}
+.cap-caution{font-size:.9rem;color:#842d14;font-weight:700}
+#loaded-details{border-top:1px solid #c8d3e1}
+#loaded-details summary{min-height:44px;padding:10px 0;box-sizing:border-box;font-weight:700}
+#expand{scroll-margin-top:8px}
+.weight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+.weight-grid>div{padding:6px;background:white;border-radius:6px}
+.weight-grid .quick-weight{font-size:clamp(1.1rem,5.8vw,1.9rem)}
+.pita-alt{padding:7px 8px;border-radius:7px;background:#eef6f0;margin:7px 0}
+.pita-alt p{margin:5px 0 3px}
+</style></head>
+<body><header class="appbar"><div><div class="eyebrow">OKA CRANE REACH</div><h1>到達図 <span>V2.2 独立試験版</span></h1><p>12t・16t・ピタゴラス</p></div><button id="reset" class="ghost" type="button">初期値</button></header>
+<main><noscript><p class="safety">JavaScriptエラー、またはJavaScriptが無効です。判定とPNG保存はできません。</p></noscript>
+<p class="safety" role="note">参考検討専用。実際の吊り計画・作業可否・安全性の判定には使えません。</p>
+<section class="panel controls" aria-label="到達図の入力">
+<div class="field-grid">
+<label><span>建物まで <small>旋回芯から</small></span><div class="number"><input id="distance" type="number" min=".1" max="28" step="any" inputmode="decimal" placeholder="例 6"><b>m</b></div></label>
+<label><span>建物高さ</span><div class="number"><input id="height" type="number" min=".1" max="36" step="any" inputmode="decimal" placeholder="例 16"><b>m</b></div></label></div>
+<div class="modelbar" aria-label="図に表示する機種"><button id="m-r12" type="button" aria-pressed="true">12t</button><button id="m-r16" type="button" aria-pressed="false">16t</button><button id="m-f" type="button" aria-pressed="false">ピタゴラス</button><button id="all" type="button" aria-pressed="false">3機種比較</button></div>
+<div id="selectors" class="selectors"></div></section>
+<div id="critical" class="warnings" aria-live="polite"></div>
+<section class="panel chart-panel"><div class="chart-head"><div><h2>到達図</h2><p>全機種共通目盛り・たわみなし。数値は先端位置で、フック高さではありません。</p></div></div><div id="legend" class="legend"></div><svg id="chart" width="540" height="510" viewBox="0 0 540 510" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="同じ旋回中心の高さ・半径目盛りで比較した到達図"></svg></section>
+<section class="panel"><button id="expand" type="button" aria-controls="capacity" aria-expanded="false">吊り能力確認</button>
+<div id="capacity" hidden>
+<div id="capacity-model" class="cap-tabs" role="group" aria-label="能力を確認する機種"><button type="button" id="c-r12" aria-pressed="true">12t</button><button type="button" id="c-r16" aria-pressed="false">16t</button><button type="button" id="c-f" aria-pressed="false">ピタゴラス</button></div>
+<p class="cap-caution">無負荷の到達図からの参考検索です。たわみを含む荷重時の実半径ではなく、実作業の可否には使えません。</p>
+<div id="capacity-spec"></div><div id="quick-result" aria-live="polite"></div>
+<details id="loaded-details"><summary>詳細：荷重時の条件で表を照合</summary>
+<p>荷重時の実測条件を入力します。図の値は自動転記されません。照合結果も実作業の可否判定ではありません。</p>
+<div class="field-grid">
+<label>吊り荷 <div class="number"><input id="load" type="number" min=".001" max="100" step="any" inputmode="decimal"><b>t</b></div></label>
+<label>吊具（フックを含めない）<div class="number"><input id="rig" type="number" min="0" max="100" step="any" inputmode="decimal"><b>t</b></div></label></div>
+<div id="capacity-controls"></div><div id="cap-result" aria-live="polite"></div></details></div></section>
+<section id="results" class="results" aria-label="到達図の機種別結果" aria-live="polite"></section>
+<section class="panel share-panel"><div><h2>共有画像</h2><p>表示中の図と確定条件・警告をPNGに保存。</p></div><button id="png" type="button" class="save-btn" disabled>画像として保存</button></section>
+<p id="notice" role="status"></p>
+<details class="panel" id="method"><summary>適用条件・資料</summary><p>建物前面と屋根高さ線に対する中心線のみ。建物奥行・厚み・たわみ・フック寸法・必要離隔・旋回の立体干渉は未評価。最大吊上げ能力だけでは機種を選べません。</p><p>12t・16tは、確認したジブ長を選ぶとジブ角を自動選択します。12tはメーカー揚程図と公称寸法、16tは公式揚程図のベクトルでモデル化。図の角度は荷重時の実測値ではありません。ピタゴラスは公式DXFの図示先端（フックではない）を使用します。15m主ブーム・補巻の確認済み3仕様だけを比較します。DXF／PDF間の差と実機位置は未確認です。</p><div id="sources"></div></details>
+</main><script>'use strict';
+const M={
+  "r12": {
+    "title": "12t GR-120NL",
+    "limited": "GR-120N-1系 00111〜00114／全張出4.7m・全周",
+    "color": "#a92624",
+    "src": "https://www.tadano-imes.com/en/service_img/pdf/roughter/GR-120NL%2CGR-120N_2.pdf",
+    "geoms": {
+      "boom": {
+        "label": "23.8m 主ブーム"
+      },
+      "jib36": {
+        "label": "23.8m＋3.6m ジブ45°"
+      },
+      "jib55": {
+        "label": "23.8m＋5.5m ジブ45°"
+      }
+    },
+    "rates": {
+      "boom": {
+        "values": {
+          "3.5": 3.0,
+          "4": 3.0,
+          "4.5": 3.0,
+          "5": 3.0,
+          "5.5": 3.0,
+          "6": 2.8,
+          "7": 2.4,
+          "8": 2.15,
+          "9": 1.9,
+          "10": 1.65,
+          "11": 1.45,
+          "12": 1.3,
+          "13": 1.15,
+          "14": 1.05,
+          "15": 0.95,
+          "16": 0.8,
+          "17": 0.7,
+          "18": 0.6,
+          "19": 0.5,
+          "20": 0.45,
+          "22": 0.3,
+          "22.3": 0.27
+        },
+        "key": "radius",
+        "hook": 0.09,
+        "page": "p.4"
+      },
+      "jib36": {
+        "values": {
+          "82": 0.9,
+          "80": 0.9,
+          "75": 0.9,
+          "70": 0.85,
+          "65": 0.77,
+          "60": 0.7,
+          "55": 0.65,
+          "50": 0.5,
+          "45": 0.36
+        },
+        "key": "angle",
+        "hook": 0.025,
+        "page": "p.9"
+      },
+      "jib55": {
+        "values": {
+          "82": 0.6,
+          "80": 0.6,
+          "75": 0.55,
+          "70": 0.53,
+          "65": 0.5,
+          "60": 0.48,
+          "55": 0.45,
+          "50": 0.4,
+          "45": 0.31
+        },
+        "key": "angle",
+        "hook": 0.025,
+        "page": "p.9"
+      }
+    }
+  },
+  "r16": {
+    "title": "16t GR-160N-5",
+    "limited": "CREVO160 G5／MODE 1・全張出5.2m・全周",
+    "color": "#174bb6",
+    "src": "https://mediahub.tadano.com/m/1fa8decba44ba637/original/doc_tadano_GR-160N_datasheet_metric.pdf",
+    "geoms": {
+      "boom": {
+        "label": "28.0m 主ブーム",
+        "min": 0.3,
+        "max": 82.5,
+        "ref": 82.5,
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          2.5193143,
+          30.7854899
+        ],
+        "arc": [
+          [
+            26.0142778,
+            2.2202336
+          ],
+          [
+            26.6661212,
+            16.0369294
+          ],
+          [
+            16.2022195,
+            28.7591363
+          ],
+          [
+            2.5193143,
+            30.7854899
+          ]
+        ],
+        "arcPivot": [
+          -2.0866583,
+          3.0521471
+        ],
+        "residual": 0.0317
+      },
+      "j45": {
+        "label": "28.0m＋4.5m ジブ45°",
+        "min": 46.0,
+        "max": 82.5,
+        "ref": 82.5,
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          6.0904975,
+          33.5233569
+        ],
+        "arc": [
+          [
+            23.0001684,
+            22.2100547
+          ],
+          [
+            19.6736566,
+            27.1451438
+          ],
+          [
+            11.9215522,
+            32.3316733
+          ],
+          [
+            6.0904975,
+            33.5233569
+          ]
+        ],
+        "arcPivot": [
+          -2.3857659,
+          2.5602884
+        ],
+        "residual": 0.0576
+      },
+      "j69": {
+        "label": "28.0m＋6.9m ジブ45°",
+        "min": 44.0,
+        "max": 82.5,
+        "ref": 82.5,
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          7.9945585,
+          34.9843228
+        ],
+        "arc": [
+          [
+            26.0002203,
+            21.3094409
+          ],
+          [
+            22.701576,
+            27.1139496
+          ],
+          [
+            14.4713739,
+            33.3646324
+          ],
+          [
+            7.9945585,
+            34.9843228
+          ]
+        ],
+        "arcPivot": [
+          -2.4281592,
+          2.5693807
+        ],
+        "residual": 0.0656
+      }
+    },
+    "rates": {
+      "boom": {
+        "values": {
+          "3.5": 3.5,
+          "4": 3.5,
+          "4.5": 3.5,
+          "5": 3.5,
+          "5.5": 3.5,
+          "6": 3.5,
+          "7": 3.5,
+          "8": 3.4,
+          "9": 3.2,
+          "10": 2.9,
+          "11": 2.6,
+          "12": 2.4,
+          "13": 2.25,
+          "14": 2.05,
+          "15": 1.75,
+          "16": 1.5,
+          "17": 1.3,
+          "18": 1.15,
+          "19": 1.0,
+          "20": 0.85,
+          "22": 0.6,
+          "24.5": 0.4
+        },
+        "key": "radius",
+        "hook": 0.14,
+        "page": "p.3"
+      },
+      "j45": {
+        "values": {
+          "7": 1.55,
+          "7.5": 1.55,
+          "8": 1.55,
+          "9": 1.55,
+          "10": 1.55,
+          "11": 1.5,
+          "12": 1.45,
+          "13": 1.4,
+          "14": 1.35,
+          "15": 1.3,
+          "16": 1.23,
+          "17": 1.16,
+          "18": 1.1,
+          "20": 0.93,
+          "22": 0.66,
+          "23": 0.54
+        },
+        "key": "radius",
+        "hook": 0.05,
+        "page": "p.5"
+      },
+      "j69": {
+        "values": {
+          "9": 0.82,
+          "10": 0.82,
+          "11": 0.8,
+          "12": 0.78,
+          "13": 0.76,
+          "14": 0.75,
+          "15": 0.74,
+          "16": 0.73,
+          "17": 0.72,
+          "18": 0.71,
+          "20": 0.69,
+          "22": 0.68,
+          "23": 0.67,
+          "24": 0.61,
+          "26": 0.42
+        },
+        "key": "radius",
+        "hook": 0.05,
+        "page": "p.7"
+      }
+    }
+  },
+  "f": {
+    "title": "ピタゴラス GR-130F-1",
+    "limited": "00101（275タイヤ）／補巻・全張出4.7m・全周",
+    "color": "#176d46",
+    "src": "https://www.tadano-imes.com/service_img/pdf/rough/gr-130f/GR-130F_1.pdf",
+    "geoms": {
+      "long45": {
+        "label": "15.0m＋15.9m 補巻ジブ45°",
+        "min": 61.0,
+        "max": 82,
+        "ref": 82,
+        "p": [
+          -1.1839419,
+          2.4585531
+        ],
+        "joint": [
+          1.9576462,
+          17.0472534
+        ],
+        "tip": [
+          14.8436808,
+          26.4874321
+        ],
+        "arc": [
+          [
+            22.4205282,
+            19.104999
+          ],
+          [
+            20.3787555,
+            22.0050776
+          ],
+          [
+            17.7947272,
+            24.5202723
+          ],
+          [
+            14.8436808,
+            26.4874321
+          ]
+        ],
+        "arcPivot": [
+          -1.1865673,
+          2.4535024
+        ],
+        "residual": 0.0007
+      },
+      "short45": {
+        "label": "15.0m＋4.1m 補巻ジブ45°",
+        "min": 59.8,
+        "max": 82,
+        "ref": 82,
+        "p": [
+          -1.1839419,
+          2.4585531
+        ],
+        "joint": [
+          1.9576462,
+          17.0472534
+        ],
+        "tip": [
+          5.7588231,
+          19.3309424
+        ],
+        "arc": [
+          [
+            11.6962947,
+            15.3743768
+          ],
+          [
+            9.9951836,
+            17.0577129
+          ],
+          [
+            7.9737274,
+            18.4201775
+          ],
+          [
+            5.7588231,
+            19.3309424
+          ]
+        ],
+        "arcPivot": [
+          -1.3297811,
+          2.2777481
+        ],
+        "residual": 0.0079
+      },
+      "long7": {
+        "label": "15.0m＋15.9m 補巻ジブ7°",
+        "min": 61.0,
+        "max": 82,
+        "ref": 82,
+        "p": [
+          -1.1839419,
+          2.4585531
+        ],
+        "joint": [
+          1.9576462,
+          17.0472534
+        ],
+        "tip": [
+          6.3000257,
+          32.4196508
+        ],
+        "arc": [
+          [
+            16.588143,
+            27.7117071
+          ],
+          [
+            13.4884855,
+            29.8912325
+          ],
+          [
+            9.9783707,
+            31.5060851
+          ],
+          [
+            6.3000257,
+            32.4196508
+          ]
+        ],
+        "arcPivot": [
+          -1.2151667,
+          2.4170649
+        ],
+        "residual": 0.0025
+      }
+    },
+    "rates": {
+      "long45": {
+        "values": {
+          "82": 0.3,
+          "80": 0.3,
+          "78": 0.3,
+          "74": 0.3,
+          "72": 0.29,
+          "70": 0.28,
+          "67": 0.27,
+          "65": 0.26,
+          "62": 0.25,
+          "60": 0.25
+        },
+        "key": "angle",
+        "hook": 0.025,
+        "page": "p.17"
+      },
+      "short45": {
+        "values": {
+          "82": 1.8,
+          "80": 1.8,
+          "78": 1.8,
+          "74": 1.8,
+          "72": 1.8,
+          "70": 1.7,
+          "67": 1.5,
+          "65": 1.35,
+          "62": 1.15,
+          "60": 1.0,
+          "57": 0.85
+        },
+        "key": "angle",
+        "hook": 0.025,
+        "page": "p.15"
+      },
+      "long7": {
+        "values": {
+          "82": 0.65,
+          "80": 0.65,
+          "78": 0.65,
+          "74": 0.55,
+          "72": 0.45,
+          "70": 0.4,
+          "67": 0.33,
+          "65": 0.28,
+          "62": 0.22,
+          "60": 0.18
+        },
+        "key": "angle",
+        "hook": 0.025,
+        "page": "p.17"
+      }
+    }
+  }
+}, LEGACY={
+  "version": "1.0.1",
+  "model": "TADANO GR-120N-1",
+  "source": "GR-120N-1-00111_00118.pdf p.5 作業半径-揚程図",
+  "chart": {
+    "viewBox": [45, 46, 505, 704],
+    "pdfGridOrigin": {"x": 123.118436, "y": 211.790213},
+    "pdfMeters": 14.177393,
+    "pdfToSvg": {"a": 0.998784, "d": -0.998784, "f": 841.321783}
+  },
+  "geometry": {
+    "pivot": {"radius": -1.3005, "height": 2.4389},
+    "boom": {"length": 23.8, "minAngle": 0, "maxAngle": 82, "calibration": {"officialArcRadius": 23.8024, "maxFitErrorM": 0.0012}},
+    "jibs": {
+      "jib36": {"label": "3.6mジブ 45°", "nominalLength": 3.6, "length": 3.6932, "offsetDeg": 45, "calibration": {"officialArcRadius": 26.5403}},
+      "jib55": {"label": "5.5mジブ 45°", "nominalLength": 5.5, "length": 5.6235, "offsetDeg": 45, "calibration": {"officialArcRadius": 28.0596}}
+    }
+  }
+}
+, DXF={
+  "pin": [
+    -1.1999999819999938,
+    2.473985509000002
+  ],
+  "hinge": [
+    1.7449996540000066,
+    17.175718557
+  ],
+  "specs": {
+    "short45": {
+      "tip": [
+        4.976197493223692,
+        19.63403684080728
+      ],
+      "min": 56.4748,
+      "arc": "55B6"
+    },
+    "long45": {
+      "tip": [
+        14.43236811489176,
+        26.75909381085487
+      ],
+      "min": 59.5918,
+      "arc": "55BF"
+    },
+    "long7": {
+      "tip": [
+        5.936437129082449,
+        32.51332757367438
+      ],
+      "min": 59.7308,
+      "arc": "55E2"
+    }
+  },
+  "evidence_sha": "b7d1dd90a188c717fd83c1dee1c5b0db1c42d8620642bd09fa96fbaa0dbcb292",
+  "dxf_sha": "ea24f1ae9a04095875a3189ef401bce8659737651e9b9c640e6ef15acad8d6a3"
+}
+, JIB={
+  "r12": {
+    "jib36": [
+      {
+        "offset": 5,
+        "min": 34,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 3.6
+      },
+      {
+        "offset": 25,
+        "min": 34,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 3.6
+      },
+      {
+        "offset": 45,
+        "min": 44,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 3.6
+      }
+    ],
+    "jib55": [
+      {
+        "offset": 5,
+        "min": 39,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 5.5
+      },
+      {
+        "offset": 25,
+        "min": 39,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 5.5
+      },
+      {
+        "offset": 45,
+        "min": 44,
+        "max": 82,
+        "kind": "rigid",
+        "p": [
+          -0.5191782099292035,
+          2.4222741695581007
+        ],
+        "boom": 23.8,
+        "jib": 5.5
+      }
+    ]
+  },
+  "r16": {
+    "j45": [
+      {
+        "offset": 5,
+        "min": 40,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          3.4951495368971925,
+          35.178383628090664
+        ],
+        "arc": [
+          [
+            26.00022025753703,
+            19.655832536885896
+          ],
+          [
+            22.099651426632533,
+            27.22193430119928
+          ],
+          [
+            11.95342470131757,
+            34.220153314438626
+          ],
+          [
+            3.4951495368971925,
+            35.178383628090664
+          ]
+        ],
+        "arcPivot": [
+          -2.2178526708308244,
+          2.8199487678977633
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 25,
+        "min": 42,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          4.938713664375039,
+          34.579694234290116
+        ],
+        "arc": [
+          [
+            26.00022025753703,
+            19.038886856381357
+          ],
+          [
+            22.425088644755252,
+            26.27752202911267
+          ],
+          [
+            12.909803278974863,
+            33.298583605415075
+          ],
+          [
+            4.938713664375039,
+            34.579694234290116
+          ]
+        ],
+        "arcPivot": [
+          -2.2335390030044113,
+          2.817459178352557
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 45,
+        "min": 45.2932,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          6.090497490320676,
+          33.523356902114244
+        ],
+        "arc": [
+          [
+            23.000168404622812,
+            22.210054725774956
+          ],
+          [
+            19.673656572425994,
+            27.14514377842889
+          ],
+          [
+            11.921552233803391,
+            32.33167327928768
+          ],
+          [
+            6.090497490320676,
+            33.523356902114244
+          ]
+        ],
+        "arcPivot": [
+          -2.2597406398217355,
+          2.7486534483573557
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 60,
+        "min": 59,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          6.677413019137202,
+          32.505725696886635
+        ],
+        "arc": [
+          [
+            18.000238985908755,
+            26.326038588765645
+          ],
+          [
+            15.438986659783836,
+            28.766021047572014
+          ],
+          [
+            10.115050542832533,
+            31.671760864160923
+          ],
+          [
+            6.677413019137202,
+            32.505725696886635
+          ]
+        ],
+        "arcPivot": [
+          -2.2681119646442736,
+          2.6522278046538723
+        ],
+        "ref": 82.5
+      }
+    ],
+    "j69": [
+      {
+        "offset": 5,
+        "min": 40,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          4.014577632283197,
+          37.521451392567485
+        ],
+        "arc": [
+          [
+            28.000167801732026,
+            20.983430351954553
+          ],
+          [
+            23.8247857386425,
+            29.015197963841437
+          ],
+          [
+            13.006077401841113,
+            36.47458402128915
+          ],
+          [
+            4.014577632283197,
+            37.521451392567485
+          ]
+        ],
+        "arcPivot": [
+          -2.2340594347850278,
+          2.796291436458027
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 25,
+        "min": 43,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          6.228255344127307,
+          36.60382335122461
+        ],
+        "arc": [
+          [
+            28.000167801732026,
+            20.102932577930698
+          ],
+          [
+            24.31073455490261,
+            27.616028399394548
+          ],
+          [
+            14.458990373763351,
+            35.08264780057172
+          ],
+          [
+            6.228255344127307,
+            36.60382335122461
+          ]
+        ],
+        "arcPivot": [
+          -2.2590691662137314,
+          2.7915170251757004
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 45,
+        "min": 43.4561,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          7.994558484299485,
+          34.98432277243223
+        ],
+        "arc": [
+          [
+            26.00022025753703,
+            21.309440854622157
+          ],
+          [
+            22.701575975470405,
+            27.11394956305232
+          ],
+          [
+            14.4713738582282,
+            33.36463244452992
+          ],
+          [
+            7.994558484299485,
+            34.98432277243223
+          ]
+        ],
+        "arcPivot": [
+          -2.2874309976147598,
+          2.754673716065767
+        ],
+        "ref": 82.5
+      },
+      {
+        "offset": 60,
+        "min": 61,
+        "max": 82.5,
+        "kind": "vector",
+        "p": [
+          -1.9215476,
+          3.1879345
+        ],
+        "joint": [
+          2.5193143,
+          30.7854899
+        ],
+        "tip": [
+          8.894759213773224,
+          33.42415445255863
+        ],
+        "arc": [
+          [
+            20.00018653010375,
+            26.63089946723747
+          ],
+          [
+            17.52607076332451,
+            29.18271278444732
+          ],
+          [
+            12.293237096690179,
+            32.383548801907864
+          ],
+          [
+            8.894759213773224,
+            33.42415445255863
+          ]
+        ],
+        "arcPivot": [
+          -2.3075349526571265,
+          2.636781554200617
+        ],
+        "ref": 82.5
+      }
+    ]
+  }
+}
+;
+const keys=['r12','r16','f'], names={r12:'12t',r16:'16t',f:'ピタゴラス'};
+const $=s=>document.getElementById(s);
+const W='参考検討専用。実際の吊り計画・作業可否・安全性には使用できません。';
+const limits='建物奥行・ブーム厚・たわみ・フック寸法・必要離隔・旋回時の干渉は未評価。';
+const S={show:new Set(['r12']), mode:{r12:'boom',r16:'boom',f:null}, capModel:'r12', jib:{}, modes:{}, snapshot:null,rev:0};
+const rd=d=>d*Math.PI/180, degrees=r=>r*180/Math.PI;
+const f=x=>Number.isFinite(x)?x.toFixed(1):'—';
+const t=x=>Number.isFinite(x)?(Math.round(x*1e6)/1e6).toString()+' t':'—';
+const rot=(v,a)=>[v[0]*Math.cos(rd(a))-v[1]*Math.sin(rd(a)),v[0]*Math.sin(rd(a))+v[1]*Math.cos(rd(a))];
+const diff=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1]];
+const node=(tag,body)=>{const e=document.createElement(tag);if(body!==undefined)e.textContent=body;return e};
+const sel=(id,options,current)=>{const e=node('select');e.id=id;for(const [val,txt] of options){const o=node('option',txt);o.value=val;e.append(o);}e.value=current;return e};
+function num(el,lo,hi){
+ if(!el||el.value.trim()==='')return null;
+ const n=el.valueAsNumber;
+ return Number.isFinite(n)&&n>=lo&&n<=hi?n:null;
+}
+function label(txt,el){const x=node('label',txt);x.append(el);return x;}
+function capMemory(k,s){
+ return S.modes[k+'_'+s]||=( {value:'',confirmed:false} );
+}
+function scene(){
+ const distance=num($('distance'),.1,28),h=num($('height'),.1,36);
+ if(distance===null||h===null)return null;
+ return {distance,h};
+}
+function roofGap(pts,d,h){
+ let gap=Infinity;
+ for(let i=0;i<pts.length-1;i++){
+  let a=pts[i],b=pts[i+1];if(a[0]>b[0])[a,b]=[b,a];
+  if(b[0]<d-1e-8)continue;
+  if(a[0]>=d)gap=Math.min(gap,a[1]-h,b[1]-h);
+  else if(b[0]>a[0])gap=Math.min(gap,a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0])-h,b[1]-h);
+ }
+ return gap;
+}
+function legacy12(d,h,k){
+ if(d>24||h>32)return {error:'12tの入力範囲外（距離24m・高さ32mまで）。'};
+ const g=LEGACY.geometry,P=[g.pivot.radius,g.pivot.height];
+ const a=degrees(Math.atan2(h-P[1],d-P[0]));
+ if(a<(k==='boom'?0:44)||a>82)return {error:'必要ブーム角がV1.2の確認範囲外。'};
+ const B=add(P,rot([g.boom.length,0],a)), j=g.jibs[k];
+ const E=j?add(B,rot([j.length,0],a-j.offsetDeg)):B;
+ if(E[1]<=h||E[0]<=d)return {error:'先端が屋根高さまたは前面距離に達しません。'};
+ return geometryResult(j?[P,B,E]:[P,B],a,d,h,'V1.2継承');
+}
+function traceTip(g,a){
+ const c=g.arc,q=g.arcPivot,ref=diff(c[3],q);
+ const phase=Math.atan2(ref[1],ref[0])+rd(a-g.ref);
+ function at(t){
+  const u=1-t,w=[u*u*u,3*t*u*u,3*t*t*u,t*t*t];
+  return [0,1].map(i=>c.reduce((s,p,j)=>s+p[i]*w[j],0));
+ }
+ let lo=0,hi=1;
+ for(let i=0;i<26;i++){
+  const m=(lo+hi)/2,v=diff(at(m),q);
+  if(Math.atan2(v[1],v[0])<phase)lo=m;else hi=m;
+ }
+ return at((lo+hi)/2);
+}
+function chartPose(g,a){
+ const t=traceTip(g,a);
+ if(Math.hypot(g.joint[0]-g.tip[0],g.joint[1]-g.tip[1])<1e-8)return [g.p,t];
+ const j=add(g.p,rot(diff(g.joint,g.p),a-g.ref));
+ return [g.p,j,t];
+}
+function ordinary16(g,d,h){
+ const arm=diff(g.joint,g.p);
+ let a;
+ if(Math.hypot(g.joint[0]-g.tip[0],g.joint[1]-g.tip[1])<1e-8){
+  // Find the exact chart trace direction that meets the front roof corner,
+  // rather than rotating a nominal length and then drawing a different line.
+  const u=diff([d,h],g.p);
+  const side=t=>{const v=diff(traceTip(g,t),g.p);return v[1]*u[0]-v[0]*u[1];};
+  let lo=g.min,hi=g.max;
+  if(side(lo)>0||side(hi)<0)return {error:'必要ブーム角が図の確認範囲外。'};
+  for(let i=0;i<33;i++){const m=(lo+hi)/2;if(side(m)<0)lo=m;else hi=m;}
+  a=hi;
+ }else a=g.ref+degrees(Math.atan2(h-g.p[1],d-g.p[0])-Math.atan2(arm[1],arm[0]));
+ if(a<g.min||a>g.max)return {error:'必要ブーム角が図の確認範囲外。'};
+ const pts=chartPose(g,a);
+ return geometryResult(pts,a,d,h,'メーカー図読取');
+}
+// Angle selection is drawing-only. Capacity remains keyed to the old verified
+// 45° column, not to another offset or to an automatically estimated radius.
+function jibPose(s,a){
+ if(!s||a<s.min||a>s.max||!Number.isFinite(a))return null;
+ if(s.kind==='vector')return chartPose(s,a);
+ const b=add(s.p,rot([s.boom,0],a));
+ return [s.p,b,add(b,rot([s.jib,0],a-s.offset))];
+}
+function jibBase(s,d,h){
+ return degrees(Math.atan2(h-s.p[1],d-s.p[0]))+
+  (s.kind==='vector'?s.ref-degrees(Math.atan2(s.joint[1]-s.p[1],s.joint[0]-s.p[0])):0);
+}
+function jibFits(c,d,h){
+ const e=c.pts.at(-1);
+ return e[0]>d+1e-7&&e[1]>h+1e-7&&roofGap(c.pts,d,h)>=-1e-7;
+}
+const jCache={},jSweeps={};
+function smartJib(k,scene,m){
+ if(!scene)return {error:'距離・高さを入力してください。'};
+ const {distance:d,h}=scene, specs=JIB[k]?.[m];
+ if(!specs)return {error:'このジブ長の公式図は未収録です。'};
+ if(k==='r12'&&(d>24||h>32))return {error:'12tの入力範囲外（距離24m・高さ32mまで）。'};
+ const key=k+':'+m, last=jCache[key];
+ if(last?.d===d&&last.h===h)return last.v;
+ const base=jibBase(specs[0],d,h);
+ const wrapPose=(s,a)=>{const pts=jibPose(s,a);return pts?{s,a,pts}:null;};
+ const eligible=(c)=>c&&jibFits(c,d,h);
+ let chosen=null, fallback=false, alternate=null;
+ for(const s of specs){const c=wrapPose(s,base);if(eligible(c))chosen=farthest(chosen,c);}
+ if(!chosen){
+  fallback=true;
+  const groups=jSweeps[key]??=(specs.map(s=>{
+   const ang=[s.min,s.max];
+   for(let j=Math.ceil(s.min*10);j<=Math.floor(s.max*10);j++)ang.push(j/10);
+   return ang.map(a=>wrapPose(s,a)).filter(Boolean);
+  }));
+  for(const group of groups){
+   let nearestForSpec=null;
+   for(const c of group){
+    if(eligible(c))nearestForSpec=farthest(nearestForSpec,c);
+    const tip=c.pts.at(-1);
+    if(tip[0]>d+1e-7){
+     const z=Math.floor((Math.min(tip[1],roofGap(c.pts,d,0))-0.001)*100)/100;
+     if(z>=.1&&z<h&&(!alternate||z>alternate.z)&&jibFits(c,d,z))alternate={z,a:c.a,offset:c.s.offset};
+    }
+   }
+   if(nearestForSpec){
+    const a0=nearestForSpec.a, s=nearestForSpec.s;
+    for(let i=-20;i<=20;i++){const c=wrapPose(s,a0+i*.005);if(eligible(c))nearestForSpec=farthest(nearestForSpec,c);}
+    chosen=farthest(chosen,nearestForSpec);
+   }
+  }
+ }
+ let v;
+ if(!chosen)v={base,error:'指定条件で屋根を越える図上姿勢は、確認した範囲では見つかりません。',alternate};
+ else{
+  v=geometryResult(chosen.pts,chosen.a,d,h,k==='r12'?'メーカー揚程図と公称寸法から計算（参考）':'メーカー揚程図のベクトルから計算（参考）');
+  v.offset=chosen.s.offset;v.base=base;v.fallback=fallback;
+  if(fallback)v.warning='基準角 '+f(base)+'°では成立せず、確認範囲内で別の姿勢を探索。 '+v.warning;
+ }
+ jCache[key]={d,h,v};return v;
+}
+const isJib=(k,m)=>k!=='f'&&m!=='boom';
+function angleText(g){
+ return 'ブーム角 '+f(g.angle)+'°'+(Number.isFinite(g.offset)?' ／ ジブ角 '+g.offset+'°':'');
+}
+function unsupportedOffset(k,m){
+ return isJib(k,m)&&S.jib[k]?.offset!==45;
+}
+function scopeError(k){
+ const a=S.jib[k]?.offset;
+ return a===undefined?'この入力ではジブ姿勢が未確定のため、能力照合は判定不可。':
+  '選ばれたジブ角 '+a+'°の能力データは未収録。45°の値は流用しません。';
+}
+// Drawing-only: independently measured CAD pins and the upper path of the jib
+// endpoint. The lower path and the location of the hook are not substituted.
+function dxfPose(m,a){
+ const spec=DXF.specs[m];
+ if(!spec||!Number.isFinite(a)||a<spec.min||a>82)return null;
+ const turn=v=>add(DXF.pin,rot(diff(v,DXF.pin),a-82));
+ return [DXF.pin,turn(DXF.hinge),turn(spec.tip)];
+}
+function poseBank(){
+ const exact=[],draw=[];
+ for(const [m,s] of Object.entries(DXF.specs)){
+  const rate=M.f.rates[m], tagged=new Set();
+  for(const [row,value] of Object.entries(rate.values)){
+   const a=Number(row),pts=dxfPose(m,a);
+   if(rate.key==='angle' && pts && Number.isFinite(value) && value>0){
+    const c={m,a,pts,hasRow:true};
+    exact.push(c);draw.push(c);tagged.add(a);
+   }
+  }
+  // Non-table angles are DXF circle positions only and never get an inferred capacity.
+  for(let k=Math.ceil(s.min*10);k<=820;k++){
+   const a=k/10;if(!tagged.has(a))draw.push({m,a,pts:dxfPose(m,a),hasRow:false});
+  }
+ }
+ return {exact,draw};
+}
+const PITA=poseBank();
+const F_CLEAR=.20;
+function fitsF(c,d,h){
+ const tip=c.pts.at(-1);
+ return tip[0]>d && tip[1]>h && roofGap(c.pts,d,h)>=F_CLEAR-1e-9;
+}
+function farthest(a,b){
+ return !a || b.pts.at(-1)[0]>a.pts.at(-1)[0] ||
+  (b.pts.at(-1)[0]===a.pts.at(-1)[0] && b.pts.at(-1)[1]>a.pts.at(-1)[1])?b:a;
+}
+const cmFloor=n=>Math.floor(n*100+1e-8)/100;
+function fAlternatives({distance:d,h},geometryAlreadyFits){
+ let lower=null,closer=null;
+ function pick(a,b){
+  if(!a)return b;
+  if(a.hasRow!==b.hasRow)return b.hasRow?b:a;
+  if(b.newValue>a.newValue+1e-9)return b;
+  if(Math.abs(b.newValue-a.newValue)>1e-9)return a;
+  return farthest(a,b);
+ }
+ for(const c of PITA.draw){
+  if(geometryAlreadyFits&&!c.hasRow)continue;
+  const end=c.pts.at(-1);
+  if(end[0]>d){
+   // A flat roof line: use the minimum drawn centreline height beyond its front.
+   const z=cmFloor(Math.min(h-.01,roofGap(c.pts,d,0)-F_CLEAR));
+   if(z>=.1&&z<h&&fitsF(c,d,z))lower=pick(lower,{...c,axis:'height',newValue:z,delta:h-z});
+  }
+  // Preserve the height; decrease distance only. For a given pose, adding
+  // more of the boom/jib under the roof line cannot improve clearance.
+  let x=cmFloor(Math.min(d-.01,end[0]-1e-7));
+  if(x>=.1&&x<d&&fitsF(c,x,h))closer=pick(closer,{...c,axis:'distance',newValue:x,delta:d-x});
+ }
+ return [lower,closer].filter(Boolean);
+}
+const FP={d:null,h:null,val:null};
+function planF(sc){
+ if(!sc)return {m:null,c:null,alts:[],g:{error:'距離・高さを入力してください。'}};
+ const {distance:d,h}=sc;
+ if(d===FP.d&&h===FP.h)return FP.val;
+ let marked=null;
+ for(const c of PITA.exact)if(fitsF(c,d,h))marked=farthest(marked,c);
+ let chosen=marked;
+ if(!chosen)for(const c of PITA.draw)if(fitsF(c,d,h))chosen=farthest(chosen,c);
+ const alts=marked?[]:fAlternatives(sc,!!chosen);
+ const g=chosen?geometryResult(chosen.pts,chosen.a,d,h,'公式DXFの上側図示先端（フックではない）'):
+  {error:'指定条件では、確認済みDXFの範囲で屋根を越える図上候補なし。'};
+ if(chosen&&!marked)g.warning='図上のみ：指定条件を満たす性能表付きの候補なし。 '+g.warning;
+ FP.d=d;FP.h=h;FP.val={m:chosen?.m??null,c:chosen,hasRow:!!marked,alts,g};
+ return FP.val;
+}
+function altText(c){
+ const which=c.axis==='height'?'距離そのまま：屋根高さ '+c.newValue.toFixed(2)+' m（約 '+Math.ceil(c.delta*100-1e-7)+' cm低く）':
+  '高さそのまま：建物まで '+c.newValue.toFixed(2)+' m（約 '+Math.ceil(c.delta*100-1e-7)+' cm近く）';
+ return which+' ／ '+specLabel('f',c.m)+'・ブーム角 '+c.a+'° ／ '+(c.hasRow?'原表行あり（作業可否ではない）':'幾何のみ・能力未照合');
+}
+function paintF(a,plan){
+ const status=plan.hasRow?'自動選択：性能表に対応行あり（参考）':plan.c?'自動選択：幾何のみ・対応する性能行なし':'自動選択：指定条件の候補なし';
+ a.append(node('strong',status));
+ if(plan.alts.length){
+  const box=node('div');box.className='pita-alt';
+  box.append(node('strong','近い代替条件（元の入力は変更しません）'));
+  for(const b of plan.alts)box.append(node('p',altText(b)));
+  a.append(box);
+ }
+ a.append(node('p','DXF／PDFの図面差は残ります。フック位置・実際の離隔と安全性は未確認。'));
+}
+function geometryResult(pts,a,d,h,method){
+ const e=pts.at(-1),gap=roofGap(pts,d,h);
+ let warning;
+ if(e[0]<=d||e[1]<=h||gap<-.00001)warning='先端高さ・距離不足、または図上の中心線干渉。';
+ else if(gap<.2)warning='屋根前面の中心線離隔0.2m未満。安全離隔は未評価。';
+ else warning='前面と屋根高さ線のみ図示。実際の干渉と安全離隔は未評価。';
+ return {pts,angle:a,r:e[0],depth:e[0]-d,hh:e[1],gap,warning,method,visualOnly:true};
+}
+function measure(k,scene,mode){
+ if(!scene)return {error:'距離・高さを入力してください。'};
+ const {distance:d,h}=scene, g=M[k].geoms[mode];
+ if(isJib(k,mode))return smartJib(k,scene,mode);
+ return k==='r12'?legacy12(d,h,mode):k==='r16'?ordinary16(g,d,h):planF(scene).g;
+}
+function capacity(k,mode,load,rig,state){
+ const v=M[k].rates[mode], no=(error,hook=v?.hook)=>({status:'能力判定不可',error,hook});
+ if(!v)return no('この仕様の能力表は収録していません。');
+ if(load===null||rig===null)return no('吊り荷と吊具重量を入力してください。吊具なしは0。');
+ if(!state.confirmed)return no('全張出・全周・実機仕様・標準フック／掛数の条件を確認してください。');
+ const raw=state.value.trim();
+ if(!/^(?:\d+\.?\d*|\.\d+)$/.test(raw))return no(v.key==='radius'?'荷重時の実作業半径が必要です。':'荷重時のブーム角度が必要です。');
+ const q=Number(raw);
+ if(!Number.isFinite(q)||q<=0||!Object.hasOwn(v.values,String(q)))return no('原表の記載行と一致しません。空欄・中間値・未収録を補間しません。');
+ const rated=v.values[q], gross=Math.round((load+rig+v.hook)*1e6)/1e6, margin=Math.round((rated-gross)*1e6)/1e6;
+ return {status:rated===0?'能力なし':margin<0?'能力不足':'表の数値内（作業可否ではない）',rated,gross,margin,hook:v.hook,q,key:v.key,page:v.page};
+}
+// Exact match on the published reference axis. Neighboring rows can be
+// read as published, never selected in place of the actual input.
+function quickCapacity(k,m,g){
+ const v=M[k].rates[m];
+ const no=(reason,extra={})=>({state:'判定不可',reason,...extra});
+ if(!v)return no('この仕様の性能表は未収録です。');
+ const base={key:v.key,page:v.page,hook:toKg(v.hook),rows:[]};
+ if(!g.pts||!Number.isFinite(g.r))return no('到達図の有効な半径がありません。',base);
+ const q=v.key==='radius'?g.r:g.angle;
+ const dim={...base,q,r:g.r};
+ if(!Number.isFinite(q)||q<=0)return no('メーカー指定の参照条件が不足しています。',dim);
+ // Do not offer a weight for an unsuccessful roof-clearing pose.
+ if(g.depth<=0||g.gap<-.00001||/^(屋根を越える|先端高さ)/.test(g.warning))return no('屋根を越える配置が確認できません。',dim);
+ if(Object.hasOwn(v.values,String(q))){
+  const rated=toKg(v.values[q]),net=rated===0?0:rated-base.hook;
+  if(!Number.isInteger(net)||net<0)return no('フック控除を確認できません。',dim);
+  return {...dim,state:rated===0?'能力なし':'表の参考値',rated,net};
+ }
+ const rows=Object.keys(v.values).map(Number).sort((a,b)=>a-b);
+ const lo=rows.findLast(x=>x<q),hi=rows.find(x=>x>q);
+ // Outside the registered table window never show a substitute number.
+ const nearby=lo===undefined||hi===undefined?[]:[lo,hi].map(at=>{
+  const gross=toKg(v.values[at]);
+  return {at,gross,net:gross===0?0:gross-base.hook};
+ });
+ return no(nearby.length?'原表に一致する行がありません。上下の行は原表そのままです。':'収録した原表行の範囲外です。0 kgとはみなしません。',{...dim,rows:nearby});
+}
+const toKg=v=>Math.round(v*1000); // stored primary data have exact whole kg; remove float representation noise only
+const kg=v=>v.toLocaleString('ja-JP')+' kg';
+const axis=(k,x)=>k==='radius'?x+' m':x+'°';
+const geomDisplay=x=>x.toFixed(3).replace(/\.?0+$/,'');
+function quickInputs(q){
+ if(!Number.isFinite(q.r))return '';
+ const r='図の無負荷半径：約 '+geomDisplay(q.r)+' m';
+ return q.key==='angle'&&Number.isFinite(q.q)?r+' ／ 参照軸：図のブーム角 約 '+geomDisplay(q.q)+'°（半径では照合しない）':r;
+}
+function rowNote(q,row){return axis(q.key,row.at)+'：定格 '+kg(row.gross)+' ／ フック差引後 '+kg(row.net);}
+function renderQuick(k,m,q){
+ const el=$('quick-result');el.replaceChildren();
+ const input=quickInputs(q);if(input)el.append(node('p',input));
+ if(!S.show.has(k))el.append(node('p','この機種は図に未表示。上の建物条件で計算しています。'));
+ if(Number.isInteger(q.net)){
+  const grid=node('div');grid.className='weight-grid';
+  for(const [label,value] of [['定格総荷重',q.rated],['フック差引後',q.net]]){
+   const tile=node('div'),weight=node('strong',kg(value));weight.className='quick-weight';
+   tile.append(node('p',label),weight);grid.append(tile);
+  }
+  el.append(node('p',q.state),grid,node('p','フック '+kg(q.hook)+' ／ 吊具は未控除 ／ 原表行 '+axis(q.key,q.q)));
+ }else{
+  el.append(node('strong','判定不可'),node('p',q.reason));
+  if(q.rows?.length){
+   const box=node('div');box.className='table-neighbors';
+   box.append(node('b','原表の前後2行（この位置の能力ではありません）'));
+   for(const row of q.rows)box.append(node('p',rowNote(q,row)));
+   box.append(node('p','各行ともフック '+kg(q.hook)+' 差引・吊具未控除。補間や行の繰上げは行いません。'));
+   el.append(box);
+  }
+ }
+ if(q.page){
+  const a=node('a','メーカー原本 '+q.page);a.href=M[k].src+'#page='+q.page.slice(2);a.target='_blank';a.rel='noopener';
+  el.append(a);
+ }
+}
+function specLabel(k,m){
+ if(isJib(k,m)&&m)return {'jib36':'23.8m＋3.6m ジブ','jib55':'23.8m＋5.5m ジブ','j45':'28.0m＋4.5m ジブ','j69':'28.0m＋6.9m ジブ'}[m];
+ return M[k].geoms[m]?.label??'図上候補なし';
+}
+function fitSpec(k,m){return M[k].limited+(m?'／標準'+((k==='r12'||k==='r16')&&m==='boom'?'4':'1')+'本掛':'');}
+function capacityFor(k){
+ if(unsupportedOffset(k,S.mode[k]))return {status:'能力判定不可',error:scopeError(k)};
+ return capacity(k,S.mode[k],num($('load'),.001,100),num($('rig'),0,100),S.mode[k]?capMemory(k,S.mode[k]):{});
+}
+function cascade(){
+ for(const [key] of Object.entries(M)){
+  $('m-'+key).setAttribute('aria-pressed',S.show.has(key));
+ }
+ $('all').setAttribute('aria-pressed',S.show.size===keys.length);
+ $('selectors').replaceChildren();
+ for(const k of keys.filter(k=>S.show.has(k))){
+  if(k==='f'){ $('selectors').append(node('p','ピタゴラス：距離・高さから補巻3仕様を自動選択'));continue; }
+  const e=sel('mode-'+k,Object.entries(M[k].geoms).map(([id])=>[id, id==='boom'?'主ブーム':specLabel(k,id).split('＋')[1]]),S.mode[k]);
+  e.addEventListener('change',()=>{S.mode[k]=e.value;capMemory(k,e.value).confirmed=false;refreshCap();render();});
+  $('selectors').append(label(M[k].title+' の仕様',e));
+ }
+}
+function refreshCap(){
+ const k=S.capModel,m=S.mode[k], rate=M[k].rates[m],state=m?capMemory(k,m):null;
+ for(const id of keys)$('c-'+id).setAttribute('aria-pressed',id===k);
+ $('capacity-spec').textContent=fitSpec(k,m)+'・'+specLabel(k,m)+(Number.isFinite(S.jib[k]?.offset)&&isJib(k,m)?'・ジブ角 '+S.jib[k].offset+'°':'');
+ const el=$('capacity-controls');el.replaceChildren();
+ if(unsupportedOffset(k,m)){el.append(node('p',scopeError(k)));return;}
+ if(!rate)return;
+ const v=node('input');v.type='number';v.step='any';v.inputMode='decimal';v.id='lookup';v.value=state.value;
+ const prompt=rate.key==='radius'?'荷重時の実作業半径（m）':'荷重時のブーム角度（°）';
+ v.addEventListener('input',()=>{state.value=v.value;state.confirmed=false;cfg.checked=false;render();});
+ const cfg=node('input');cfg.type='checkbox';cfg.id='confirmed';cfg.checked=state.confirmed;
+ cfg.addEventListener('change',()=>{state.confirmed=cfg.checked;render()});
+ const row=node('label');row.append(cfg,document.createTextNode('全張出・全周・実機仕様と標準フック／掛数を確認した'));
+ el.append(label(prompt,v),row,node('p','図の数値は転記しません。入力は機種と仕様ごとに記録します。'));
+}
+const ns='http://www.w3.org/2000/svg';
+function svg(tag,attrs,text){
+ const x=document.createElementNS(ns,tag);
+ for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);
+ if(text!==undefined)x.textContent=text;
+ return x;
+}
+const xp=x=>64+12.1*x, yp=y=>472-12.1*y;
+function makeChart(sc,items){
+ const s=$('chart');s.replaceChildren();
+ s.append(svg('rect',{width:540,height:510,fill:'white'}));
+ for(let i=0;i<=35;i+=5){
+  const gc='#d8dee7';
+  s.append(svg('line',{x1:xp(i),x2:xp(i),y1:yp(36),y2:yp(0),stroke:gc}),svg('line',{x1:xp(0),x2:xp(35),y1:yp(i),y2:yp(i),stroke:gc}));
+  s.append(svg('text',{x:xp(i),y:490,'text-anchor':'middle',fill:'#142234','font-size':13},i),svg('text',{x:50,y:yp(i)+4,'text-anchor':'end',fill:'#142234','font-size':13},i));
+ }
+ s.append(svg('text',{x:55,y:23,'font-size':14,fill:'#142234'},'高さ (m)'),svg('text',{x:394,y:507,'font-size':14,fill:'#142234'},'旋回芯から (m)'));
+ if(!sc)return;
+ s.append(svg('line',{x1:xp(sc.distance),x2:xp(sc.distance),y1:yp(0),y2:yp(sc.h),stroke:'#253247','stroke-width':3}),
+ svg('line',{x1:xp(sc.distance),x2:xp(35),y1:yp(sc.h),y2:yp(sc.h),stroke:'#69778b','stroke-dasharray':'7 4','stroke-width':2}),
+ svg('text',{x:xp(sc.distance)+4,y:Math.max(yp(sc.h)-7,18),'font-size':13,fill:'#142234'},'屋根高さ線'));
+ // Ground guides are drawn behind machine outlines, using the same tips as the plot.
+ for(const {k,g} of items){
+  if(!g.pts)continue;
+  const end=g.pts.at(-1),x=xp(end[0]);
+  s.append(svg('line',{'data-ground-guide':k,x1:x,x2:x,y1:yp(end[1]),y2:yp(0),stroke:M[k].color,'stroke-width':1.8,'aria-hidden':'true'}));
+ }
+ for(const {k,g} of items){
+  if(!g.pts)continue;
+  const color=M[k].color;
+  const end=g.pts.at(-1);
+  s.append(svg('polyline',{points:g.pts.map(p=>xp(p[0])+','+yp(p[1])).join(' '),fill:'none',stroke:color,'stroke-width':3.4,'stroke-dasharray':k==='f'?'8 3':k==='r16'?'13 3':''}));
+  s.append(svg('circle',{cx:xp(end[0]),cy:yp(end[1]),r:4,fill:color,stroke:'white','stroke-width':1}));
+ }
+}
+function capText(c){return c.error?c.error+' フック '+t(c.hook):((c.key==='radius'?'荷重時半径 '+c.q+'m':'荷重時角 '+c.q+'°')+'／定格 '+t(c.rated)+'／判定荷重 '+t(c.gross)+'／能力余裕 '+t(c.margin)+'／フック '+t(c.hook)+'（'+c.page+'）');}
+function render(){
+ S.rev++;S.snapshot=null;$('png').disabled=true;
+ const sc=scene(), plan=(S.show.has('f')||S.capModel==='f')?planF(sc):null;
+ const nextF=plan?.m??null;
+ if(S.mode.f!==nextF){
+  S.mode.f=nextF;if(nextF)capMemory('f',nextF).confirmed=false;
+  if(S.capModel==='f')refreshCap();
+ }
+ for(const k of ['r12','r16']){
+  const model=S.mode[k], old=S.jib[k];
+  const g=isJib(k,model)?measure(k,sc,model):null;
+  S.jib[k]=g?{model,offset:g.offset,g}:null;
+  if(old?.model!==S.jib[k]?.model||old?.offset!==S.jib[k]?.offset){
+   capMemory(k,model).confirmed=false;
+   if(S.capModel===k)refreshCap();
+  }
+ }
+ const items=keys.filter(k=>S.show.has(k)).map(k=>({k,m:S.mode[k],g:k==='f'?plan.g:(S.jib[k]?.g??measure(k,sc,S.mode[k]))}));
+ const kCap=S.capModel,mCap=S.mode[kCap], quick=unsupportedOffset(kCap,mCap)?{state:'判定不可',reason:scopeError(kCap),r:S.jib[kCap]?.g.r}:quickCapacity(kCap,mCap,items.find(i=>i.k===kCap)?.g||measure(kCap,sc,mCap));
+ const expanded=!$('capacity').hidden, detail=expanded&&$('loaded-details').open, c=capacityFor(kCap);
+ const critical=$('critical'),results=$('results'),legend=$('legend');
+ critical.replaceChildren();results.replaceChildren();legend.replaceChildren();
+ if(!sc){
+  const p=node('p','距離0.1〜28m、高さ0.1〜36mを入力。12t図は距離24m・高さ32mまで。');p.className='warning-row';critical.append(p);
+ }
+ for(const item of items){
+  const {k,g,m}=item,a=node('article');a.style.setProperty('--accent',M[k].color);
+  a.append(node('h3',M[k].title),node('p',specLabel(k,m)));
+  if(g.pts){
+   const metrics=node('div');metrics.className='metrics';
+   for(const tx of ['図の半径 '+f(g.r)+' m','前面基準の奥行 '+f(g.depth)+' m',angleText(g),'図の先端高さ '+f(g.hh)+' m'])metrics.append(node('span',tx));
+   a.append(metrics,node('p',g.method));
+  }
+  const warn=node('p',names[k]+'：'+(g.error||g.warning));
+  warn.className='warning-row';if(g.error||g.warning!=='前面と屋根高さ線のみ図示。実際の干渉と安全離隔は未評価。')critical.append(warn);
+  if(g.fallback)a.append(node('p','基準角では成立しないため、別の起伏角を採用（指定の距離・高さは維持）。'));
+  if(g.alternate)a.append(node('p','別の屋根条件の参考：同じ距離で高さ '+g.alternate.z.toFixed(2)+' m。ブーム角 '+f(g.alternate.a)+'°・ジブ角 '+g.alternate.offset+'°。元の屋根条件では到達していません。'));
+  if(k==='f'&&sc)paintF(a,plan);
+  results.append(a);
+  const l=node('span',(k==='r12'?'━':k==='r16'?'┅':'┄')+' '+names[k]);l.style.color=M[k].color;legend.append(l);
+ }
+ if(!items.length){const p=node('p','表示する機種を選んでください。');p.className='warning-row';critical.append(p);}
+ makeChart(sc,items);
+ renderQuick(kCap,mCap,quick);
+ $('cap-result').replaceChildren(node('strong',c.status),node('p',capText(c)));
+ $('notice').textContent='';
+ // If any selected geometry is outside its modeled range, don't export a misleading partial image.
+ if(sc&&items.length&&items.every(i=>i.g.pts)&&items.every(i=>i.g.r>sc.distance&&i.g.hh>sc.h&&i.g.gap>=-0.00001)){
+  S.snapshot={rev:S.rev,sc,items,ref:expanded?{k:kCap,m:mCap,q:quick,visible:S.show.has(kCap),offset:S.jib[kCap]?.offset}:null,loaded:detail?{c,load:num($('load'),.001,100),rig:num($('rig'),0,100)}:null,pita:S.show.has('f')?plan:null,geometry:new XMLSerializer().serializeToString($('chart'))};
+  $('png').disabled=false;
+ }
+}
+function wrap(ctx,s,x,y,w,step){
+ let line='';for(const a of s){if(ctx.measureText(line+a).width>w&&line){ctx.fillText(line,x,y);line='';y+=step;}line+=a;}
+ if(line)ctx.fillText(line,x,y);
+ return y+step;
+}
+async function png(){
+ const ss=S.snapshot;if(!ss)throw Error('共有できる確定図がありません。');
+ const img=new Image();const url=URL.createObjectURL(new Blob([ss.geometry],{type:'image/svg+xml'}));
+ try{img.src=url;await img.decode();}finally{URL.revokeObjectURL(url);}
+ if(S.snapshot!==ss)throw Error('条件変更により保存を取り消しました。');
+ const canvas=node('canvas');canvas.width=1080;canvas.height=1340+ss.items.length*185+(ss.ref?440:0)+(ss.loaded?215:0)+(ss.pita?.alts.length?220:0)+(ss.pita?100:0);
+ const c=canvas.getContext('2d');c.fillStyle='white';c.fillRect(0,0,canvas.width,canvas.height);
+ c.fillStyle='#142234';c.font='bold 38px sans-serif';c.fillText('OKA CRANE REACH V2.2 独立試験版',38,58);
+ c.font='bold 25px sans-serif';c.fillStyle='#842d14';wrap(c,W,38,110,1000,32);
+ c.fillStyle='#142234';c.font='26px sans-serif';
+ c.fillText('建物：旋回芯から '+f(ss.sc.distance)+'m・高さ '+f(ss.sc.h)+'m',38,168);
+ c.drawImage(img,0,228,1080,1020);
+ let y=1273;
+ for(const {k,m,g} of ss.items){
+  c.fillStyle=M[k].color;c.font='bold 26px sans-serif';
+  y=wrap(c,M[k].title+' ／ '+specLabel(k,m),38,y,1000,33);
+  c.font='24px sans-serif';
+  y=wrap(c,fitSpec(k,m),38,y,1000,30);
+  y=wrap(c,'図の半径 '+f(g.r)+'m | 前面基準の奥行 '+f(g.depth)+'m | '+angleText(g)+' | 先端高さ '+f(g.hh)+'m',38,y,1000,30);
+  y=wrap(c,g.warning,38,y,1000,30);
+  if(k==='f'&&ss.pita){
+   y=wrap(c,ss.pita.hasRow?'自動選択：性能表に対応行あり（参考）':'自動選択：幾何のみ（対応する能力行なし）',38,y,1000,30);
+   for(const v of ss.pita.alts)y=wrap(c,'代替条件：'+altText(v),38,y,1000,30);
+   y=wrap(c,'DXF上の先端。フック位置・実際の離隔と安全性は未確認。',38,y,1000,30);
+  }
+  y+=16;
+ }
+ if(ss.ref){
+  const {k,m,q,visible,offset}=ss.ref;
+  c.fillStyle='#142234';c.font='bold 26px sans-serif';
+  y=wrap(c,'能力の参考検索：'+M[k].title+' ／ '+specLabel(k,m)+(Number.isFinite(offset)?'・ジブ角 '+offset+'°':'')+(visible?'':'（図には未表示）'),38,y,1000,32);
+  c.font='24px sans-serif';
+  y=wrap(c,fitSpec(k,m),38,y,1000,30);
+  if(quickInputs(q))y=wrap(c,quickInputs(q),38,y,1000,30);
+  if(Number.isInteger(q.net)){
+   y=wrap(c,q.state+' ／ フック差引後 '+kg(q.net)+'（吊具未控除） ／ 原表行 '+axis(q.key,q.q),38,y,1000,30);
+   y=wrap(c,'定格総荷重 '+kg(q.rated)+' ／ フック '+kg(q.hook),38,y,1000,30);
+  }else{
+   y=wrap(c,'判定不可：'+q.reason,38,y,1000,30);
+   if(q.rows?.length){
+    y=wrap(c,'原表の前後2行（この位置の能力ではありません）：',38,y,1000,30);
+    for(const row of q.rows)y=wrap(c,rowNote(q,row),38,y,1000,30);
+    y=wrap(c,'各行ともフック '+kg(q.hook)+' 差引・吊具未控除。',38,y,1000,30);
+   }
+  }
+  if(q.page)y=wrap(c,'出典：タダノ仕様書 '+q.page,38,y,1000,30);
+  y=wrap(c,'無負荷の図の参考値。荷重時の実測条件ではありません。',38,y,1000,30)+12;
+ }
+ if(ss.loaded){
+  const {c:z,load,rig}=ss.loaded;
+  c.fillStyle='#142234';c.font='24px sans-serif';
+  y=wrap(c,'荷重時の条件で表を照合（別入力・別計算）',38,y,1000,30);
+  y=wrap(c,'吊り荷 '+t(load)+' ／ 吊具（フック別） '+t(rig),38,y,1000,30);
+  y=wrap(c,z.status+' '+capText(z),38,y,1000,30)+12;
+ }
+ c.fillStyle='#842d14';c.font='24px sans-serif';wrap(c,limits,38,y,1000,30);
+ const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));
+ if(S.snapshot!==ss)throw Error('条件変更により保存を取り消しました。');
+ if(!blob)throw Error('PNGを作成できません。');
+ const a=node('a');a.href=URL.createObjectURL(blob);a.download='OKA_CRANE_REACH_V22_TEST.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ return {w:canvas.width,h:canvas.height};
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ for(const k of keys){
+  $('m-'+k).addEventListener('click',()=>{
+   S.show.has(k)?S.show.delete(k):S.show.add(k);
+   if(S.show.size===1)S.capModel=[...S.show][0];
+   cascade();refreshCap();render();
+  });
+  $('c-'+k).addEventListener('click',()=>{S.capModel=k;refreshCap();render();});
+ }
+ $('all').addEventListener('click',()=>{S.show=new Set(keys);cascade();render();});
+ for(const id of ['distance','height','load','rig'])$(id).addEventListener('input',()=>{Object.values(S.modes).forEach(v=>v.confirmed=false);if($('confirmed'))$('confirmed').checked=false;render();});
+ $('expand').addEventListener('click',()=>{
+  const b=$('capacity');b.hidden=!b.hidden;
+  $('expand').setAttribute('aria-expanded',!b.hidden);
+  if(b.hidden)$('loaded-details').open=false;
+  render();
+  if(!b.hidden)$('expand').scrollIntoView({block:'start'});
+ });
+ $('loaded-details').addEventListener('toggle',render);
+ $('reset').addEventListener('click',()=>{
+  for(const id of ['distance','height','load','rig'])$(id).value='';
+  S.show=new Set(['r12']);S.mode={r12:'boom',r16:'boom',f:null};S.modes={};S.jib={};S.capModel='r12';
+  $('loaded-details').open=false;$('capacity').hidden=true;$('expand').setAttribute('aria-expanded',false);
+  cascade();refreshCap();render();
+ });
+ $('png').addEventListener('click',async()=>{const r=S.rev;$('png').disabled=true;try{await png();if(S.rev===r)$('notice').textContent='PNGを作成しました。';}catch(e){$('notice').textContent=e.message;}finally{$('png').disabled=!S.snapshot;}});
+ for(const m of Object.values(M)){const a=node('a',m.title+' メーカー仕様書');a.href=m.src;a.target='_blank';a.rel='noopener';const p=node('p');p.append(a);$('sources').append(p);}
+ window.addEventListener('pageshow',e=>{if(e.persisted){Object.values(S.modes).forEach(v=>v.confirmed=false);refreshCap();render();}});
+ cascade();refreshCap();render();
+});
+Object.assign(window,{__reachV2:{measure,capacity,quickCapacity,chartPose,roofGap,share:png,data:M},__pita:{planF,dxfPose,bank:PITA},__jib:{bank:JIB,jibPose,jibFits,jibBase,smartJib}});
+</script></body></html>
