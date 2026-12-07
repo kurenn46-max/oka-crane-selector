@@ -1,3 +1,4 @@
+const PAGE_OPENED_AT=Date.now();
 const P={yamashina:{name:"京都市山科区 北花山河原町",lat:34.988583,lon:135.800881},obama:{name:"福井県 小浜漁港",lat:35.502955,lon:135.735097},tsunekami:{name:"福井県 若狭町 常神漁港",lat:35.631694,lon:135.825750},maizuru:{name:"京都府 舞鶴港",lat:35.47,lon:135.36},takahama:{name:"福井県 高浜町",lat:35.487522,lon:135.544846}};
 const K={state:"okaWx.trial.locations.v2",last:"okaWx.trial.lastPlace.v2",oldSnap:"okaWx.trial.unused.snapshots",oldVerify:"okaWx.trial.unused.verifies"};let place={...P.yamashina},base=null,prev=null,rev=0,request=0;
 const $=x=>document.getElementById(x),f=v=>Number.isFinite(v)?v.toFixed(1):"--",pad=n=>String(n).padStart(2,"0");
@@ -27,7 +28,22 @@ function headline(){
  const top=k=>{const v=a.map(x=>x[k]).filter(Number.isFinite);return v.length?f(Math.max(...v))+" m/s":"未取得"};
  $("headline").textContent="次の24時間（予報） 風 最大 "+top("wind")+" ／ 突風 最大 "+top("gust")+"。作業可否は判定しません。";
 }
-function today(){const a=rows(),up=a.filter(x=>new Date(x.time)>=new Date(Date.now()-18e5)).slice(0,12);$("timeline").className="timeline";$("timeline").innerHTML=up.map(r=>'<div class="hour '+(wet(r)?'israin':(!Number.isFinite(r.rain)&&!Number.isFinite(r.pop)?'isunknown':''))+'"><small>'+pad(new Date(r.time).getHours())+':00</small><div style="font-size:22px">'+wx(r.code)[0]+'</div><b>'+f(r.temp)+'°</b><small>☔ '+(Number.isFinite(r.pop)?Math.round(r.pop)+"%":f(r.rain)+"mm")+'</small><small>風 '+f(r.wind)+' / '+f(r.gust)+'</small></div>').join("");const n=new Date(),s=new Date(n.getFullYear(),n.getMonth(),n.getDate(),6),e=new Date(s.getTime()+864e5),win=between(a,s,e);$("dayTable").innerHTML=table(["時刻","天気","気温","降水","確率","風","突風"],win.map(r=>"<tr><td>"+fmt(r.time)+"</td><td>"+wx(r.code)[0]+"</td><td>"+f(r.temp)+"°</td><td>"+f(r.rain)+"mm</td><td>"+(Number.isFinite(r.pop)?Math.round(r.pop)+"%":"--")+"</td><td>"+comp(r.dir)+" "+f(r.wind)+"</td><td>"+f(r.gust)+"</td></tr>").join(""))}
+const HOUR=3600000,JST=9*HOUR;
+const jhour=ms=>new Date(ms+JST).toISOString().slice(0,13)+":00";
+const jlabel=k=>k.slice(5).replace("-","/").replace("T"," ");
+function today(){
+ const start=Math.floor(PAGE_OPENED_AT/HOUR)*HOUR,end=start+24*HOUR;
+ const byTime=new Map(rows().map(r=>[r.time,r]));
+ const win=Array.from({length:25},(_,i)=>{const time=jhour(start+i*HOUR);return byTime.get(time)??{time}});
+ $("windowRange").textContent=jlabel(jhour(start))+" → "+jlabel(jhour(end))+" JST（再読み込みで更新）";
+ $("timeline").className="timeline";$("timeline").scrollLeft=0;
+ $("timeline").innerHTML=win.map((r,i)=>{
+   const missing=!Number.isFinite(r.temp)&&!Number.isFinite(r.rain)&&!Number.isFinite(r.pop)&&!Number.isFinite(r.wind)&&!Number.isFinite(r.gust)&&!Number.isFinite(r.code);
+   const t=i===0||r.time.endsWith("T00:00")||i===24?jlabel(r.time):r.time.slice(11);
+   return '<div class="hour '+(wet(r)?'israin':missing?'isunknown':'')+'"><small>'+t+'</small><div style="font-size:22px">'+wx(r.code)[0]+'</div><b>'+f(r.temp)+'°</b><small>☔ '+(Number.isFinite(r.pop)?Math.round(r.pop)+"%":Number.isFinite(r.rain)?f(r.rain)+"mm":"--")+'</small><small>風 '+f(r.wind)+' / '+f(r.gust)+'</small></div>';
+ }).join("");
+ $("dayTable").innerHTML=table(["時刻 JST","天気","気温","降水","確率","風","突風"],win.map(r=>"<tr><td>"+jlabel(r.time)+"</td><td>"+wx(r.code)[0]+"</td><td>"+f(r.temp)+"°</td><td>"+f(r.rain)+"mm</td><td>"+(Number.isFinite(r.pop)?Math.round(r.pop)+"%":"--")+"</td><td>"+comp(r.dir)+" "+f(r.wind)+"</td><td>"+f(r.gust)+"</td></tr>").join(""));
+}
 function weekly(){const d=base?.daily;if(!d?.time?.length)return;const wd=["日","月","火","水","木","金","土"],n=Math.min(7,d.time.length),cards=[],trs=[];for(let i=0;i<n;i++){const dt=new Date(d.time[i]+"T12:00:00"),label=i===0?"今日":i===1?"明日":wd[dt.getDay()]+"曜",date=(dt.getMonth()+1)+"/"+dt.getDate(),code=d.weather_code?.[i],hi=d.temperature_2m_max?.[i],lo=d.temperature_2m_min?.[i],rain=d.precipitation_sum?.[i],wind=d.wind_speed_10m_max?.[i],gust=d.wind_gusts_10m_max?.[i];cards.push('<div class="weekcard"><div class="day">'+label+'</div><div class="date">'+date+'</div><div class="wx">'+wx(code)[0]+'</div><div class="hi">'+f(hi)+'°</div><div class="lo">'+f(lo)+'°</div><div class="rain">☔ '+f(rain)+'mm</div><div class="wind">風 '+f(wind)+' / '+f(gust)+'</div></div>');trs.push("<tr><td>"+date+" ("+wd[dt.getDay()]+")</td><td>"+wx(code)[0]+" "+wx(code)[1]+"</td><td>"+f(hi)+"°</td><td>"+f(lo)+"°</td><td>"+f(rain)+"mm</td><td>"+f(wind)+"m/s</td><td>"+f(gust)+"m/s</td></tr>")} $("weekCards").className="weekcards";$("weekCards").innerHTML=cards.join("");$("weekTable").innerHTML=table(["日付","天気","最高","最低","降水","最大風","最大突風"],trs.join(""))}
 function rainWind(){const a=between(rows(),new Date(),new Date(Date.now()+48*36e5)),w=windows(a);$("rainEvents").innerHTML=w.length?w.map((x,i)=>'<div class="event"><b>'+(i+1)+'回目 '+fmt(x.start)+' → '+fmt(x.end)+'</b><p>最大降水 '+f(x.peak)+'mm/h・確率 '+Math.round(x.pop)+'%</p></div>').join(""):'<div class="event"><b>48時間以内に明瞭な雨時間帯なし</b></div>';const top=[...a].sort((x,y)=>(Number(y.gust)||0)-(Number(x.gust)||0)).slice(0,5);$("windEvents").innerHTML=top.map(r=>'<div class="event"><b>'+fmt(r.time)+' '+comp(r.dir)+' '+f(r.wind)+'m/s　突風 '+f(r.gust)+'m/s</b><p>'+(Number(r.gust)>=10?"風の山・注意":"比較的穏やか")+'</p></div>').join("")}
 function tomorrow(){const a=rows(),n=new Date(),d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1),hs=[6,9,12,15,18,21],body=hs.map(h=>{const x=nearest(a,new Date(n.getFullYear(),n.getMonth(),n.getDate(),h)),y=nearest(a,new Date(d.getFullYear(),d.getMonth(),d.getDate(),h)),q=Number(y.temp)-Number(x.temp);return"<tr><td>"+h+":00</td><td>"+f(x.temp)+"°</td><td>"+f(y.temp)+"°</td><td>"+(q>=0?"+":"")+f(q)+"°</td><td>"+f(x.rain)+"→"+f(y.rain)+"mm</td><td>"+f(x.wind)+"→"+f(y.wind)+"m/s</td></tr>"}).join("");$("tomorrowTable").innerHTML=table(["時刻","今日","明日","差","降水","風"],body)}
@@ -43,7 +59,7 @@ function clearWeather(label="未取得"){
  base=null;prev=null;
  const clear={icon:"—",temp:"--°",cond:"予報なし",feel:"--°",hum:"--%",wind:"-- / --",rainNow:"-- mm",updated:label,headline:"地点を確認して「天気を取得」",maxT:"--°",minT:"--°",tropical:"--",airconShort:"--",aircon:"未取得",confidence:"未比較",change:"同じ地点を2回以上取得すると変化を表示",tMae:"--",wMae:"--",rHit:"--",nVerify:"0",timeline:"未取得",dayTable:"未取得",weekCards:"未取得",weekTable:"未取得",rainEvents:"未取得",windEvents:"未取得",tomorrowTable:"未取得",modelTable:"未比較"};
  for(const [k,v] of Object.entries(clear))$(k).textContent=v;
- $("twoDays").replaceChildren();$("rainTop").textContent="";$("rainTop").hidden=true;
+ $("windowRange").textContent="1時間刻み・日本時間。再読み込みで起点を更新。";$("twoDays").replaceChildren();$("rainTop").textContent="";$("rainTop").hidden=true;
  $("status").textContent="● "+label;
 }
 function brief(){
